@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>數線標點練習</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #edf5f7; color: #172b38; font: 1.125rem/1.6 system-ui, "Microsoft JhengHei", sans-serif; }
+  main { max-width: 58rem; margin: clamp(.5rem, 4vw, 3rem) auto; padding: clamp(.75rem, 4vw, 2.5rem); background: white; border-radius: 1.25rem; }
+  h1 { font-size: clamp(1.8rem, 5vw, 2.7rem); line-height: 1.2; margin: 0 0 .65rem; }
+  p { margin: .6rem 0; }
+  .problem { font-size: clamp(1.2rem, 3vw, 1.55rem); font-weight: 700; }
+  .problem span { white-space: nowrap; }
+  button { font: inherit; font-weight: 700; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 3px solid #8c4100; outline-offset: 3px; z-index: 2; }
+  .cards, .actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+  .cards { margin: 1rem 0; }
+  .card, .actions button { min-height: 3rem; border: 2px solid #24566a; border-radius: .65rem; background: #f1f8fb; padding: .35rem .85rem; }
+  .card { min-width: 3.6rem; font-size: 1.4rem; touch-action: none; user-select: none; cursor: grab; }
+  .card[aria-pressed="true"], #check { background: #125066; color: white; }
+  .scroll { overflow-x: auto; border: 1px solid #c5d8df; background: #fafcfd; border-radius: .85rem; }
+  .line { position: relative; min-width: 506px; height: 176px; }
+  .line svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .ticks { position: absolute; inset: 0 4% 0 2%; display: grid; grid-template-columns: repeat(11, 1fr); }
+  .tick { position: relative; min-width: 0; border: 0; border-radius: .35rem; background: transparent; touch-action: manipulation; }
+  .tick:hover, .tick.target { background: #00779918; }
+  .tick::before { content: ""; position: absolute; left: calc(50% - 1px); top: 110px; width: 2px; height: 24px; background: #172b38; }
+  .origin { position: absolute; top: 134px; left: 50%; transform: translateX(-50%); font-size: 1.4rem; }
+  .marker { position: absolute; left: 50%; bottom: 67px; transform: translateX(-50%); display: flex; flex-direction: column-reverse; gap: 2px; pointer-events: none; }
+  .letter { min-width: 1.9rem; text-align: center; line-height: 1.35; border-radius: .35rem; background: #125066; color: white; font-size: 1.125rem; }
+  .letter.good { background: #17623b; }
+  .letter.bad { background: #a12630; }
+  .ghost { position: fixed; z-index: 10; pointer-events: none; transform: translate(-50%, -115%); padding: .2rem .7rem; font-size: 1.35rem; font-weight: 700; background: #125066; color: white; border-radius: .4rem; }
+  .actions { margin-top: 1rem; }
+  #feedback { min-height: 3rem; margin-top: .85rem; }
+  #feedback p { font-weight: 700; }
+  #feedback ul { display: grid; gap: .35rem; list-style: none; padding: 0; margin: .5rem 0 0; }
+  .result { padding: .25rem .65rem; border-radius: .35rem; background: #edf3f5; }
+  .result.good { color: #124e30; background: #e6f5eb; }
+  .result.bad { color: #85212a; background: #fff0f1; }
+  @media (max-width: 565px) { #scroll-tip { display: block; } }
+  @media (min-width: 566px) { #scroll-tip { display: none; } }
+</style>
+<main>
+  <h1>數線標點練習</h1>
+  <p id="question-number">第 1 題</p>
+  <p class="problem" tabindex="-1" aria-describedby="question-number">請在數線上標出 <span>A(0)</span>、<span>B(2)</span>、<span>C(−1)</span>、<span>D(−3)</span>。</p>
+  <p>把字母拖到刻度上，或先點字母，再點刻度。要改位置時，可以再選一次字母。</p>
+  <div class="cards" role="group" aria-label="選擇要放置的字母"></div>
+  <p id="scroll-tip">向左右滑動，可以看到整條數線。</p>
+  <div class="scroll">
+    <div class="line">
+      <svg viewBox="0 0 1100 176" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 122 H1086" stroke="#172b38" stroke-width="2" vector-effect="non-scaling-stroke"/>
+        <path d="M1082 116 L1098 122 L1082 128 Z" fill="#172b38"/>
+      </svg>
+      <div class="ticks" role="group" aria-label="數線上的 11 個刻度，原點在中央"></div>
+    </div>
+  </div>
+  <div class="actions">
+    <button id="check" type="button">檢查答案</button>
+    <button id="reset" type="button">重新作答</button>
+    <button id="next" type="button">下一題</button>
+  </div>
+  <section id="feedback" aria-label="作答回饋" aria-live="polite">
+    <p id="status">請選一個字母開始作答。</p>
+    <ul id="results"></ul>
+  </section>
+</main>
+<script>
+  const letters = ['A', 'B', 'C', 'D'];
+  const coordinates = Array.from({ length: 11 }, (_, index) => index - 5);
+  let answers = { A: 0, B: 2, C: -1, D: -3 };
+  let questionNumber = 1;
+  const positions = new Map();
+  const cards = document.querySelector('.cards');
+  const ticks = document.querySelector('.ticks');
+  const scroll = document.querySelector('.scroll');
+  const status = document.querySelector('#status');
+  const results = document.querySelector('#results');
+  let selected = null;
+  let checked = false;
+  let drag = null;
+
+  for (const value of coordinates) {
+    const tick = document.createElement('button');
+    tick.type = 'button';
+    tick.className = 'tick';
+    tick.dataset.value = value;
+    const distance = Math.abs(value);
+    tick.setAttribute('aria-label', value === 0 ? '原點，0' :
+      `原點${value < 0 ? '左' : '右'}邊第 ${distance} 格`);
+    tick.innerHTML = (value === 0 ? '<span class="origin" aria-hidden="true">0</span>' : '') +
+      '<span class="marker" aria-hidden="true"></span>';
+    tick.addEventListener('click', () => {
+      if (selected) place(selected, value);
+      else status.textContent = '請先選一個字母，再點刻度。';
+    });
+    ticks.append(tick);
+  }
+
+  for (const letter of letters) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'card';
+    card.textContent = letter;
+    card.setAttribute('aria-pressed', 'false');
+    card.addEventListener('click', () => {
+      selected = letter;
+      status.textContent = `已選 ${letter}，請點選一個刻度。`;
+      render();
+    });
+    card.addEventListener('pointerdown', event => {
+      if (drag || !event.isPrimary || event.button !== 0) return;
+      drag = { letter, id: event.pointerId, x: event.clientX, y: event.clientY };
+      card.setPointerCapture(event.pointerId);
+    });
+    card.addEventListener('pointermove', event => {
+      if (drag?.id !== event.pointerId) return;
+      if (!drag.ghost && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 7) return;
+      if (!drag.ghost) {
+        drag.ghost = document.createElement('span');
+        drag.ghost.className = 'ghost';
+        drag.ghost.setAttribute('aria-hidden', 'true');
+        drag.ghost.textContent = letter;
+        document.body.append(drag.ghost);
+      }
+      drag.ghost.style.left = `${event.clientX}px`;
+      drag.ghost.style.top = `${event.clientY}px`;
+      const bounds = scroll.getBoundingClientRect();
+      if (event.clientY >= bounds.top && event.clientY <= bounds.bottom) {
+        if (event.clientX < bounds.left + 30) scroll.scrollLeft -= 18;
+        if (event.clientX > bounds.right - 30) scroll.scrollLeft += 18;
+      }
+      drag.target?.classList.remove('target');
+      drag.target = tickAt(event);
+      drag.target?.classList.add('target');
+    });
+    card.addEventListener('pointerup', event => {
+      if (drag?.id !== event.pointerId) return;
+      if (drag.ghost) {
+        const target = tickAt(event);
+        // A captured pointer can fire a click on the source after dropping.
+        card.addEventListener('click', suppressClick, { capture: true, once: true });
+        setTimeout(() => card.removeEventListener('click', suppressClick, true), 0);
+        if (target) place(letter, Number(target.dataset.value));
+        else status.textContent = `請把 ${letter} 放到數線的刻度上。`;
+      }
+      clearDrag();
+    });
+    for (const eventName of ['pointercancel', 'lostpointercapture']) {
+      card.addEventListener(eventName, event => {
+        if (drag?.id === event.pointerId) clearDrag();
+      });
+    }
+    cards.append(card);
+  }
+
+  function suppressClick(event) {
+    event.stopImmediatePropagation();
+  }
+
+  function tickAt(event) {
+    return document.elementFromPoint(event.clientX, event.clientY)?.closest('.tick');
+  }
+
+  function clearDrag() {
+    drag?.ghost?.remove();
+    drag?.target?.classList.remove('target');
+    drag = null;
+  }
+
+  function place(letter, value) {
+    positions.set(letter, value);
+    selected = null;
+    checked = false;
+    results.replaceChildren();
+    status.textContent = `已放置 ${letter}（共 ${positions.size}／4 個）。` +
+      (positions.size === 4 ? ' 可以檢查答案了。' : '');
+    render();
+  }
+
+  function render() {
+    for (const card of cards.children) {
+      card.setAttribute('aria-pressed', String(card.textContent === selected));
+    }
+    for (const tick of ticks.children) {
+      const value = Number(tick.dataset.value);
+      const placed = letters.filter(letter => positions.get(letter) === value);
+      tick.querySelector('.marker').replaceChildren(...placed.map(letter => {
+        const marker = document.createElement('span');
+        marker.className = 'letter';
+        marker.textContent = letter;
+        if (checked) marker.classList.add(answers[letter] === value ? 'good' : 'bad');
+        return marker;
+      }));
+      tick.setAttribute('aria-description', placed.length ? `已放置 ${placed.join('、')}` : '');
+    }
+  }
+
+  document.querySelector('#check').addEventListener('click', () => {
+    checked = true;
+    const correct = letters.filter(letter => positions.get(letter) === answers[letter]).length;
+    status.textContent = correct === 4 ? '4 個都答對了！' : `答對 ${correct}／4 個。可以調整位置後再檢查。`;
+    results.replaceChildren(...letters.map(letter => {
+      const item = document.createElement('li');
+      const value = positions.get(letter);
+      const match = value === answers[letter];
+      item.className = `result ${value === undefined ? '' : match ? 'good' : 'bad'}`;
+      item.textContent = value === undefined ? `${letter}：尚未放置` :
+        `${letter}：${match ? '✓ 正確' : '✗ 位置錯誤'}`;
+      return item;
+    }));
+    render();
+  });
+
+  function resetAttempt() {
+    clearDrag();
+    positions.clear();
+    selected = null;
+    checked = false;
+    results.replaceChildren();
+    render();
+  }
+
+  document.querySelector('#reset').addEventListener('click', () => {
+    resetAttempt();
+    status.textContent = '已清除所有標記，請選一個字母重新開始。';
+    cards.firstElementChild.focus();
+  });
+
+  document.querySelector('#next').addEventListener('click', () => {
+    const available = [...coordinates];
+    const nextValues = letters.map(() => {
+      const index = Math.floor(Math.random() * available.length);
+      return available.splice(index, 1)[0];
+    });
+    if (letters.every((letter, index) => answers[letter] === nextValues[index])) {
+      [nextValues[0], nextValues[1]] = [nextValues[1], nextValues[0]];
+    }
+    answers = Object.fromEntries(letters.map((letter, index) => [letter, nextValues[index]]));
+    questionNumber++;
+    document.querySelector('#question-number').textContent = `第 ${questionNumber} 題`;
+    const problem = document.querySelector('.problem');
+    problem.querySelectorAll('span').forEach((point, index) => {
+      const value = String(nextValues[index]).replace('-', '−');
+      point.textContent = `${letters[index]}(${value})`;
+    });
+    resetAttempt();
+    scroll.scrollLeft = Math.max(0, (scroll.scrollWidth - scroll.clientWidth) / 2);
+    status.textContent = '請選一個字母開始作答。';
+    problem.focus();
+  });
+</script>
+</html>
