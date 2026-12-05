@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>國一數學｜整數的乘除運算</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:20px;background:#edf5f9;color:#183449;font:17px/1.65 "Microsoft JhengHei",system-ui,sans-serif}
+main{max-width:760px;margin:auto;background:white;border-radius:22px;padding:clamp(18px,5vw,36px)}
+h1{font-size:clamp(24px,5vw,36px);margin:0}
+h2{font-size:1.25rem;margin:.4em 0}
+p{margin:.65em 0}
+.top,.actions,.history{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.top{justify-content:space-between}
+.panel{background:#edf5f9;padding:16px;border-radius:12px;margin:16px 0}
+.answers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0}
+button,.link{font:inherit;font-weight:700;border-radius:10px;padding:10px 16px;cursor:pointer}
+button{border:2px solid #b5cddc;background:white;color:inherit}
+.ans{min-height:54px;font-size:clamp(16px,4vw,22px)}
+.ans.ok,.dot.ok{background:#e1f6e9;color:#16603a;border-color:#52a977}
+.ans.no,.dot.no{background:#fce6e6;color:#8a2631;border-color:#c96670}
+button:disabled{cursor:default}
+button:focus-visible,.link:focus-visible{outline:3px solid #106598;outline-offset:3px}
+.dot{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#edf5f9}
+#feedback{min-height:28px}
+#next,#again{background:#164d6c;border-color:#164d6c;color:white}
+#hint-text{white-space:pre-line}
+.link{color:#164d6c;padding-inline:0}
+[hidden]{display:none!important}
+
+#q{font-size:clamp(25px,6vw,40px);font-weight:800;text-align:center}
+#typed{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#product{width:9rem;font:inherit;padding:8px;border:2px solid #b5cddc;border-radius:8px}
+#summary{font-weight:700}
+#feedback{white-space:pre-line}
+@media(min-width:640px){.answers{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<main>
+  <h1>整數的乘除運算</h1>
+  <nav class="actions" aria-label="選擇關卡">
+    <a class="link" href="../../play.html?game=integermuldiv&amp;v=20261205-2" target="_top">← 第一關｜從情境列乘法算式</a>
+    <strong aria-current="page">第二關｜整數的乘法</strong>
+  </nav>
+  <div class="top"><h2 id="lab">第二關｜整數的乘法</h2><span>已作答 <span id="total">0</span> 題</span></div>
+  <p id="q" class="panel" tabindex="-1"></p>
+  <p id="instruction"></p>
+  <button id="hint" type="button" aria-expanded="false" aria-controls="hint-text">看驗算提示</button>
+  <p id="hint-text" hidden></p>
+  <form id="typed" novalidate>
+    <label for="product">輸入乘積</label>
+    <input id="product" type="text" autocomplete="off" spellcheck="false" placeholder="例如 −91" required>
+    <button id="submit" type="submit">檢查答案</button>
+  </form>
+  <div id="answers" class="answers" role="group" aria-label="乘積選項" hidden></div>
+  <p id="feedback" aria-live="polite"></p>
+  <div id="history" class="history" aria-label="最近六題"></div>
+  <p id="summary" aria-live="polite"></p>
+  <div class="actions">
+    <button id="next" type="button" hidden>下一題</button>
+    <button id="again" type="button" hidden>重新挑戰</button>
+    <a class="link" href="../../" target="_top">回數學遊戲入口</a>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const examples = [[-13,7],[4,-25],[-13,-7],[-18,5],[7,-13],[-9,-21],
+  [-8,4],[-25,15],[21,-15],[15,-17],[-8,-4],[-30,-15]];
+const random = (min,max) => Math.floor(Math.random() * (max-min+1)) + min;
+const display = n => String(n).replace('-', '−');
+const factor = n => n < 0 ? '(' + display(n) + ')' : display(n);
+const signPatterns = [[-1,1],[1,-1],[-1,-1],[1,1]];
+let total = 0;
+let correctTotal = 0;
+let recent = [];
+let completed = false;
+let current;
+let locked;
+
+function makeQuestion() {
+  const choice = total % 3 === 2;
+  const [leftSign,rightSign] = signPatterns[Math.floor(total / 3) % signPatterns.length];
+  const index = total - Math.floor(total / 3);
+  const [a,b] = choice ? [leftSign*random(100,999),rightSign*random(10,99)] :
+    examples[index] || [leftSign*random(10,99),rightSign*random(2,9)];
+  return {a,b,choice,answer:a*b};
+}
+
+function choiceValues(a,b) {
+  const x = Math.abs(a);
+  const y = Math.abs(b);
+  const tens = Math.floor(y/10);
+  const ones = y%10;
+  const sign = Math.sign(a*b);
+  const correct = x*y;
+  const options = new Set([correct,-correct]);
+  for (const candidate of [x*(tens+ones), x*(10*tens), x*(10*ones+tens),
+    correct-x, correct+x, correct-10, correct+10]) {
+    options.add(candidate);
+    if (options.size === 6) break;
+  }
+  const shuffled = [...options].map(n => n*sign);
+  for (let i=shuffled.length-1;i>0;i--) {
+    const j = random(0,i);
+    [shuffled[i],shuffled[j]] = [shuffled[j],shuffled[i]];
+  }
+  return shuffled;
+}
+
+function signRule({a,b}) {
+  return Math.sign(a) === Math.sign(b) ? '同號相乘，乘積是正數。' : '異號相乘，乘積是負數。';
+}
+
+function calculation({a,b,choice,answer}, reveal) {
+  const x = Math.abs(a);
+  const y = Math.abs(b);
+  if (!choice) return signRule({a,b}) + (reveal ? ' ' + x + ' × ' + y + ' ＝ ' + x*y + '，所以乘積是 ' + display(answer) + '。' : ' 先算兩個數的絕對值相乘。');
+  const tens = y - y%10;
+  const ones = y%10;
+  const setup = x + ' × ' + y + ' ＝ ' + x + ' × ' + tens + ' ＋ ' + x + ' × ' + ones;
+  return signRule({a,b}) + '\n' + setup + (reveal ? ' ＝ ' + x*tens + ' ＋ ' + x*ones + ' ＝ ' + x*y + '，所以乘積是 ' + display(answer) + '。' : '。分別算十位和個位的部分積，再相加。');
+}
+
+function parseInteger(value) {
+  const normalized = value.normalize('NFKC').replace(/−/g,'-').trim();
+  return /^[+-]?\d+$/.test(normalized) && Number.isSafeInteger(Number(normalized)) ? Number(normalized) : null;
+}
+
+function renderProgress() {
+  $('total').textContent = total;
+  $('history').replaceChildren();
+  for (let i=0;i<6;i++) {
+    const dot = document.createElement('span');
+    dot.className = 'dot' + (i >= recent.length ? '' : recent[i] ? ' ok' : ' no');
+    dot.textContent = i >= recent.length ? '•' : recent[i] ? '✓' : '×';
+    dot.setAttribute('aria-label', i >= recent.length ? '未作答' : recent[i] ? '答對' : '答錯');
+    $('history').append(dot);
+  }
+  $('summary').textContent = (completed ? '已過關！' : '') + '最近六題答對 ' + recent.filter(Boolean).length + ' 題，答對至少五題即可過關。';
+}
+
+function showQuestion() {
+  current = makeQuestion();
+  locked = false;
+  $('q').textContent = factor(current.a) + ' × ' + factor(current.b) + ' ＝ ？';
+  $('instruction').textContent = current.choice ? '先估算正負號，再從六個選項選出乘積。' : '請自行輸入整數乘積，記得檢查正負號。';
+  $('typed').hidden = current.choice;
+  $('answers').hidden = !current.choice;
+  $('answers').replaceChildren();
+  $('product').value = '';
+  $('product').disabled = false;
+  $('submit').disabled = false;
+  $('feedback').textContent = '';
+  $('hint-text').textContent = calculation(current,false);
+  $('hint-text').hidden = true;
+  $('hint').setAttribute('aria-expanded','false');
+  $('next').hidden = true;
+  if (current.choice) {
+    for (const value of choiceValues(current.a,current.b)) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'ans';
+      button.textContent = display(value);
+      button.onclick = () => check(value,button);
+      $('answers').append(button);
+    }
+  }
+}
+
+function check(value,button) {
+  if (locked) return;
+  locked = true;
+  const isCorrect = value === current.answer;
+  total++;
+  if (isCorrect) correctTotal++;
+  recent.push(isCorrect);
+  recent = recent.slice(-6);
+  const recentCorrect = recent.filter(Boolean).length;
+  const passed = recent.length === 6 && recentCorrect >= 5;
+  completed ||= passed;
+  $('product').disabled = true;
+  $('submit').disabled = true;
+  for (const option of $('answers').children) {
+    option.disabled = true;
+    if (option.textContent === display(current.answer)) option.classList.add('ok');
+  }
+  if (button && !isCorrect) button.classList.add('no');
+  $('feedback').textContent = (isCorrect ? '答對了！' : '正確答案是 ' + display(current.answer) + '。') + '\n' + calculation(current,true);
+  $('next').hidden = false;
+  $('next').textContent = completed ? '繼續練習' : '下一題';
+  $('again').hidden = !completed;
+  renderProgress();
+  document.dispatchEvent(new CustomEvent('math-answer',{detail:{
+    question:$('q').textContent,studentAnswer:display(value),correctAnswer:display(current.answer),
+    isCorrect,total,correctTotal,recentCorrect,passed
+  }}));
+}
+
+$('typed').onsubmit = event => {
+  event.preventDefault();
+  if (locked || current.choice) return;
+  const value = parseInteger($('product').value);
+  if (value === null) {
+    $('feedback').textContent = '請輸入整數，例如 −91 或 91。';
+    $('product').focus();
+    return;
+  }
+  check(value);
+};
+$('hint').onclick = () => {
+  $('hint-text').hidden = !$('hint-text').hidden;
+  $('hint').setAttribute('aria-expanded',String(!$('hint-text').hidden));
+};
+$('next').onclick = () => {
+  if (!locked) return;
+  showQuestion();
+  (current.choice ? $('q') : $('product')).focus();
+};
+$('again').onclick = () => {
+  total = correctTotal = 0;
+  recent = [];
+  completed = false;
+  $('again').hidden = true;
+  renderProgress();
+  showQuestion();
+  $('product').focus();
+};
+renderProgress();
+showQuestion();
+</script>
+</body>
+</html>
