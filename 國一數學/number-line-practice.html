@@ -40,12 +40,32 @@
   .result.bad { color: #85212a; background: #fff0f1; }
   @media (max-width: 565px) { #scroll-tip { display: block; } }
   @media (min-width: 566px) { #scroll-tip { display: none; } }
+
+  .levels { display:flex; flex-wrap:wrap; gap:.55rem; margin:1rem 0; }
+  .levels button { border:1px solid #24566a; border-radius:.65rem; background:white; padding:.4rem .65rem; }
+  .levels [aria-pressed="true"] { background:#125066; color:white; }
+  .ticks.advanced { display:block; inset:0; }
+  .advanced .tick,.advanced .read-tick { position:absolute; top:0; bottom:0; width:22px; transform:translateX(-50%); }
+  .advanced .minor::before { top:115px; height:14px; width:1px; }
+  .read-tick { pointer-events:none; }
+  .read-tick::before { content:""; position:absolute; top:110px; left:50%; height:24px; border-left:2px solid #172b38; }
+  .read-tick .letter { display:block; padding:0 .2rem; }
+  .read-tick .origin { font-size:1.1rem; }
+  .coordinate-fields { display:flex; flex-wrap:wrap; gap:.65rem; margin:1rem 0; }
+  .coordinate-fields input { font:inherit; width:6.5rem; border:1px solid #24566a; border-radius:.35rem; padding:.3rem; }
+  .coordinate-fields label { white-space:nowrap; }
+  [hidden] { display:none!important; }
 </style>
 <main>
   <h1>數線標點練習</h1>
+  <nav class="levels" aria-label="選擇關卡">
+    <button type="button" data-level="1" aria-pressed="true">第一關｜整數練習</button>
+    <button type="button" data-level="2" aria-pressed="false">第二關｜分數進階練習</button>
+    <button type="button" data-level="3" aria-pressed="false">第三關｜小數進階練習</button>
+  </nav>
   <p id="question-number">第 1 題</p>
   <p class="problem" tabindex="-1" aria-describedby="question-number">請在數線上標出 <span>A(0)</span>、<span>B(2)</span>、<span>C(−1)</span>、<span>D(−3)</span>。</p>
-  <p>把字母拖到刻度上，或先點字母，再點刻度。要改位置時，可以再選一次字母。</p>
+  <p id="instructions">把字母拖到刻度上，或先點字母，再點刻度。要改位置時，可以再選一次字母。</p>
   <div class="cards" role="group" aria-label="選擇要放置的字母"></div>
   <p id="scroll-tip">向左右滑動，可以看到整條數線。</p>
   <div class="scroll">
@@ -57,6 +77,7 @@
       <div class="ticks" role="group" aria-label="數線上的 11 個刻度，原點在中央"></div>
     </div>
   </div>
+  <div class="coordinate-fields" role="group" aria-label="填寫各點座標" hidden></div>
   <div class="actions">
     <button id="check" type="button">檢查答案</button>
     <button id="reset" type="button">重新作答</button>
@@ -68,7 +89,30 @@
   </section>
 </main>
 <script>
-  const letters = ['A', 'B', 'C', 'D'];
+  const integerLetters = ['A', 'B', 'C', 'D'];
+  let letters = integerLetters;
+  // Each advanced unit is stored as 60 exact parts to support thirds, quarters and tenths.
+  const advanced = {
+    2: [
+      {min:-3, max:3, divisions:{'-3':2,'-1':10,2:4},
+        points:{A:-150,B:165,C:-48}, labels:{A:'−2 1/2',B:'2 3/4',C:'−0.8'}},
+      {min:-4, max:2, divisions:{'-4':2,'-3':10,'-2':4,'-1':3,1:2}, read:true,
+        points:{A:-20,B:-105,C:90,D:-144,E:-210}}
+    ],
+    3: [
+      {min:-3, max:3, divisions:{'-3':10,'-2':5,2:2},
+        points:{A:150,B:-84,C:-126}, labels:{A:'2.5',B:'−1 2/5',C:'−2.1'}},
+      {min:-7, max:5, divisions:{4:2}, read:true, sparseLabels:true,
+        points:{A:120,B:-180,C:270,D:-60,E:-360}}
+    ]
+  };
+  let level = 1;
+  let active = null;
+  const fields = document.querySelector('.coordinate-fields');
+  const levelButtons = document.querySelectorAll('[data-level]');
+  const line = document.querySelector('.line');
+  const problem = document.querySelector('.problem');
+  const display = value => String(value).replace('-', '−');
   const coordinates = Array.from({ length: 11 }, (_, index) => index - 5);
   let answers = { A: 0, B: 2, C: -1, D: -3 };
   let questionNumber = 1;
@@ -82,78 +126,125 @@
   let checked = false;
   let drag = null;
 
-  for (const value of coordinates) {
-    const tick = document.createElement('button');
-    tick.type = 'button';
-    tick.className = 'tick';
-    tick.dataset.value = value;
-    const distance = Math.abs(value);
-    tick.setAttribute('aria-label', value === 0 ? '原點，0' :
-      `原點${value < 0 ? '左' : '右'}邊第 ${distance} 格`);
-    tick.innerHTML = (value === 0 ? '<span class="origin" aria-hidden="true">0</span>' : '') +
-      '<span class="marker" aria-hidden="true"></span>';
-    tick.addEventListener('click', () => {
-      if (selected) place(selected, value);
-      else status.textContent = '請先選一個字母，再點刻度。';
-    });
-    ticks.append(tick);
+  function buildTicks() {
+    ticks.replaceChildren();
+    ticks.classList.toggle('advanced', Boolean(active));
+    const subdivisions = active ? Math.max(...Object.values(active.divisions)) : 1;
+    line.style.minWidth = active ? Math.max(506, (active.max - active.min) * subdivisions * 18 + 58) + 'px' : '';
+    const values = active ? advancedTicks(active) : coordinates;
+    ticks.setAttribute('aria-label', active ? '等距數線，部分整數間隔分成小格' : '數線上的 11 個刻度，原點在中央');
+    for (const value of values) {
+      const tick = document.createElement(active?.read ? 'span' : 'button');
+      tick.type = 'button';
+      tick.className = 'tick';
+      tick.dataset.value = value;
+      if (active) {
+        const major = value % 60 === 0;
+        const offset = (value / 60 - active.min) / (active.max - active.min);
+        tick.style.left = (3 + offset * 92) + '%';
+        tick.classList.toggle('minor', !major);
+        if (active.read) tick.className = 'read-tick' + (major ? '' : ' minor');
+        const given = active.read ? letters.find(letter => answers[letter] === value) : '';
+        const label = major && (!active.sparseLabels || value === 0 || value === 60) ? display(value / 60) : '';
+        if (given) tick.setAttribute('aria-label', given + ' 點');
+        else if (!active.read) {
+          const base = Math.floor(value / 60);
+          const parts = active.divisions[base] || 1;
+          tick.setAttribute('aria-label', major ? '刻度 ' + label :
+            display(base) + ' 右邊的第 ' + ((value - base * 60) / (60 / parts)) + ' 小格，共 ' + parts + ' 等分');
+        }
+        tick.innerHTML = '<span class="marker" aria-hidden="true"></span>' +
+          (label ? '<span class="origin">' + label + '</span>' : '');
+        if (given) {
+          const marker = document.createElement('span');
+          marker.className = 'letter';
+          marker.textContent = given;
+          tick.querySelector('.marker').append(marker);
+        }
+      } else {
+        const distance = Math.abs(value);
+        tick.setAttribute('aria-label', value === 0 ? '原點，0' :
+          `原點${value < 0 ? '左' : '右'}邊第 ${distance} 格`);
+        tick.innerHTML = (value === 0 ? '<span class="origin" aria-hidden="true">0</span>' : '') +
+          '<span class="marker" aria-hidden="true"></span>';
+      }
+      if (!active?.read) tick.addEventListener('click', () => {
+        if (selected) place(selected, value);
+        else status.textContent = '請先選一個字母，再點刻度。';
+      });
+      ticks.append(tick);
+    }
   }
 
-  for (const letter of letters) {
-    const card = document.createElement('button');
-    card.type = 'button';
-    card.className = 'card';
-    card.textContent = letter;
-    card.setAttribute('aria-pressed', 'false');
-    card.addEventListener('click', () => {
-      selected = letter;
-      status.textContent = `已選 ${letter}，請點選一個刻度。`;
-      render();
-    });
-    card.addEventListener('pointerdown', event => {
-      if (drag || !event.isPrimary || event.button !== 0) return;
-      drag = { letter, id: event.pointerId, x: event.clientX, y: event.clientY };
-      card.setPointerCapture(event.pointerId);
-    });
-    card.addEventListener('pointermove', event => {
-      if (drag?.id !== event.pointerId) return;
-      if (!drag.ghost && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 7) return;
-      if (!drag.ghost) {
-        drag.ghost = document.createElement('span');
-        drag.ghost.className = 'ghost';
-        drag.ghost.setAttribute('aria-hidden', 'true');
-        drag.ghost.textContent = letter;
-        document.body.append(drag.ghost);
-      }
-      drag.ghost.style.left = `${event.clientX}px`;
-      drag.ghost.style.top = `${event.clientY}px`;
-      const bounds = scroll.getBoundingClientRect();
-      if (event.clientY >= bounds.top && event.clientY <= bounds.bottom) {
-        if (event.clientX < bounds.left + 30) scroll.scrollLeft -= 18;
-        if (event.clientX > bounds.right - 30) scroll.scrollLeft += 18;
-      }
-      drag.target?.classList.remove('target');
-      drag.target = tickAt(event);
-      drag.target?.classList.add('target');
-    });
-    card.addEventListener('pointerup', event => {
-      if (drag?.id !== event.pointerId) return;
-      if (drag.ghost) {
-        const target = tickAt(event);
-        // A captured pointer can fire a click on the source after dropping.
-        card.addEventListener('click', suppressClick, { capture: true, once: true });
-        setTimeout(() => card.removeEventListener('click', suppressClick, true), 0);
-        if (target) place(letter, Number(target.dataset.value));
-        else status.textContent = `請把 ${letter} 放到數線的刻度上。`;
-      }
-      clearDrag();
-    });
-    for (const eventName of ['pointercancel', 'lostpointercapture']) {
-      card.addEventListener(eventName, event => {
-        if (drag?.id === event.pointerId) clearDrag();
-      });
+  function advancedTicks(task) {
+    const values = [];
+    for (let whole = task.min; whole < task.max; whole++) {
+      const parts = task.divisions[whole] || 1;
+      for (let i = 0; i < parts; i++) values.push(whole * 60 + i * (60 / parts));
     }
-    cards.append(card);
+    values.push(task.max * 60);
+    return values;
+  }
+
+  function buildCards() {
+    cards.replaceChildren();
+    if (active?.read) return;
+    for (const letter of letters) {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'card';
+      card.textContent = letter;
+      card.setAttribute('aria-pressed', 'false');
+      card.addEventListener('click', () => {
+        selected = letter;
+        status.textContent = `已選 ${letter}，請點選一個刻度。`;
+        render();
+      });
+      card.addEventListener('pointerdown', event => {
+        if (drag || !event.isPrimary || event.button !== 0) return;
+        drag = { letter, id: event.pointerId, x: event.clientX, y: event.clientY };
+        card.setPointerCapture(event.pointerId);
+      });
+      card.addEventListener('pointermove', event => {
+        if (drag?.id !== event.pointerId) return;
+        if (!drag.ghost && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 7) return;
+        if (!drag.ghost) {
+          drag.ghost = document.createElement('span');
+          drag.ghost.className = 'ghost';
+          drag.ghost.setAttribute('aria-hidden', 'true');
+          drag.ghost.textContent = letter;
+          document.body.append(drag.ghost);
+        }
+        drag.ghost.style.left = `${event.clientX}px`;
+        drag.ghost.style.top = `${event.clientY}px`;
+        const bounds = scroll.getBoundingClientRect();
+        if (event.clientY >= bounds.top && event.clientY <= bounds.bottom) {
+          if (event.clientX < bounds.left + 30) scroll.scrollLeft -= 18;
+          if (event.clientX > bounds.right - 30) scroll.scrollLeft += 18;
+        }
+        drag.target?.classList.remove('target');
+        drag.target = tickAt(event);
+        drag.target?.classList.add('target');
+      });
+      card.addEventListener('pointerup', event => {
+        if (drag?.id !== event.pointerId) return;
+        if (drag.ghost) {
+          const target = tickAt(event);
+          // A captured pointer can fire a click on the source after dropping.
+          card.addEventListener('click', suppressClick, { capture: true, once: true });
+          setTimeout(() => card.removeEventListener('click', suppressClick, true), 0);
+          if (target) place(letter, Number(target.dataset.value));
+          else status.textContent = `請把 ${letter} 放到數線的刻度上。`;
+        }
+        clearDrag();
+      });
+      for (const eventName of ['pointercancel', 'lostpointercapture']) {
+        card.addEventListener(eventName, event => {
+          if (drag?.id === event.pointerId) clearDrag();
+        });
+      }
+      cards.append(card);
+    }
   }
 
   function suppressClick(event) {
@@ -175,8 +266,8 @@
     selected = null;
     checked = false;
     results.replaceChildren();
-    status.textContent = `已放置 ${letter}（共 ${positions.size}／4 個）。` +
-      (positions.size === 4 ? ' 可以檢查答案了。' : '');
+    status.textContent = `已放置 ${letter}（共 ${positions.size}／${letters.length} 個）。` +
+      (positions.size === letters.length ? ' 可以檢查答案了。' : '');
     render();
   }
 
@@ -184,6 +275,7 @@
     for (const card of cards.children) {
       card.setAttribute('aria-pressed', String(card.textContent === selected));
     }
+    if (active?.read) return;
     for (const tick of ticks.children) {
       const value = Number(tick.dataset.value);
       const placed = letters.filter(letter => positions.get(letter) === value);
@@ -199,9 +291,13 @@
   }
 
   document.querySelector('#check').addEventListener('click', () => {
+    if (active?.read) {
+      checkCoordinates();
+      return;
+    }
     checked = true;
     const correct = letters.filter(letter => positions.get(letter) === answers[letter]).length;
-    status.textContent = correct === 4 ? '4 個都答對了！' : `答對 ${correct}／4 個。可以調整位置後再檢查。`;
+    status.textContent = correct === letters.length ? `${letters.length} 個都答對了！` : `答對 ${correct}／${letters.length} 個。可以調整位置後再檢查。`;
     results.replaceChildren(...letters.map(letter => {
       const item = document.createElement('li');
       const value = positions.get(letter);
@@ -217,6 +313,7 @@
   function resetAttempt() {
     clearDrag();
     positions.clear();
+    for (const input of fields.querySelectorAll('input')) input.value = '';
     selected = null;
     checked = false;
     results.replaceChildren();
@@ -225,11 +322,16 @@
 
   document.querySelector('#reset').addEventListener('click', () => {
     resetAttempt();
-    status.textContent = '已清除所有標記，請選一個字母重新開始。';
-    cards.firstElementChild.focus();
+    status.textContent = active?.read ? '已清除填答。' : '已清除所有標記，請選一個字母重新開始。';
+    (active?.read ? fields.querySelector('input') : cards.firstElementChild)?.focus();
   });
 
   document.querySelector('#next').addEventListener('click', () => {
+    if (level !== 1) {
+      questionNumber = questionNumber === advanced[level].length ? 1 : questionNumber + 1;
+      showAdvanced();
+      return;
+    }
     const available = [...coordinates];
     const nextValues = letters.map(() => {
       const index = Math.floor(Math.random() * available.length);
@@ -241,7 +343,6 @@
     answers = Object.fromEntries(letters.map((letter, index) => [letter, nextValues[index]]));
     questionNumber++;
     document.querySelector('#question-number').textContent = `第 ${questionNumber} 題`;
-    const problem = document.querySelector('.problem');
     problem.querySelectorAll('span').forEach((point, index) => {
       const value = String(nextValues[index]).replace('-', '−');
       point.textContent = `${letters[index]}(${value})`;
@@ -251,5 +352,96 @@
     status.textContent = '請選一個字母開始作答。';
     problem.focus();
   });
+
+  function parseCoordinate(input) {
+    const normalized = input.normalize('NFKC').replace(/−/g, '-').trim();
+    const fraction = normalized.match(/^([+-]?)(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)$/);
+    if (fraction && Number(fraction[4]) > 0) {
+      return (fraction[1] === '-' ? -1 : 1) *
+        (Number(fraction[2] || 0) + Number(fraction[3]) / Number(fraction[4]));
+    }
+    return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized) ? Number(normalized) : NaN;
+  }
+
+  function checkCoordinates() {
+    let correct = 0;
+    results.replaceChildren(...Array.from(fields.querySelectorAll('input'), (input, index) => {
+      const letter = letters[index];
+      const item = document.createElement('li');
+      const guess = parseCoordinate(input.value);
+      const match = Math.abs(guess * 60 - answers[letter]) < 1e-9;
+      if (match) correct++;
+      if (!input.value.trim()) item.textContent = letter + '：尚未填寫';
+      else if (!Number.isFinite(guess)) item.textContent = letter + '：請填入整數、小數或分數';
+      else item.textContent = letter + (match ? '：✓ 正確' : '：✗ 請再數一次刻度');
+      item.className = 'result ' + (match ? 'good' : 'bad');
+      return item;
+    }));
+    status.textContent = correct === letters.length ? '全部答對了！' :
+      '答對 ' + correct + '／' + letters.length + ' 個，可以修改後再檢查。';
+  }
+
+  function showAdvanced() {
+    active = advanced[level][questionNumber - 1];
+    answers = active.points;
+    letters = Object.keys(answers);
+    cards.hidden = Boolean(active.read);
+    fields.hidden = !active.read;
+    fields.replaceChildren();
+    problem.textContent = active.read ? '寫出數線上 A、B、C、D、E 的座標。' :
+      '請在數線上標出 ' + letters.map(letter => letter + '(' + active.labels[letter] + ')').join('、') + '。';
+    document.querySelector('#instructions').textContent = active.read ?
+      '可填整數、小數或分數。帶分數的整數和分數之間留空格，例如 −2 1/2。' :
+      '把字母拖到刻度，或先點字母再點刻度。先看每一段被分成幾等分。';
+    if (active.read) {
+      for (const letter of letters) {
+        const label = document.createElement('label');
+        label.textContent = letter + ' ';
+        const input = document.createElement('input');
+        input.autocomplete = 'off';
+        input.spellcheck = false;
+        label.append(input);
+        fields.append(label);
+      }
+    }
+    document.querySelector('#question-number').textContent = '第 ' + questionNumber + '／' + advanced[level].length + ' 題';
+    document.querySelector('#next').textContent = questionNumber < advanced[level].length ? '下一題' : '回第一題';
+    buildTicks();
+    buildCards();
+    resetAttempt();
+    scroll.scrollLeft = 0;
+    status.textContent = active.read ? '請填寫各點座標，再檢查答案。' : '請選一個字母開始作答。';
+    problem.focus();
+  }
+
+  for (const button of levelButtons) {
+    button.addEventListener('click', () => {
+      level = Number(button.dataset.level);
+      questionNumber = 1;
+      for (const tab of levelButtons) tab.setAttribute('aria-pressed', String(tab === button));
+      if (level !== 1) {
+        showAdvanced();
+        return;
+      }
+      active = null;
+      letters = integerLetters;
+      answers = { A:0, B:2, C:-1, D:-3 };
+      cards.hidden = false;
+      fields.hidden = true;
+      fields.replaceChildren();
+      document.querySelector('#question-number').textContent = '第 1 題';
+      document.querySelector('#next').textContent = '下一題';
+      document.querySelector('#instructions').textContent = '把字母拖到刻度上，或先點字母，再點刻度。要改位置時，可以再選一次字母。';
+      problem.innerHTML = '請在數線上標出 <span>A(0)</span>、<span>B(2)</span>、<span>C(−1)</span>、<span>D(−3)</span>。';
+      buildTicks();
+      buildCards();
+      resetAttempt();
+      status.textContent = '請選一個字母開始作答。';
+      scroll.scrollLeft = Math.max(0, (scroll.scrollWidth - scroll.clientWidth) / 2);
+      problem.focus();
+    });
+  }
+  buildTicks();
+  buildCards();
 </script>
 </html>
