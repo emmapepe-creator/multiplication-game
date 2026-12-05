@@ -65,8 +65,7 @@
   <h1>數線標點練習</h1>
   <nav class="levels" aria-label="選擇關卡">
     <button type="button" data-level="1" aria-pressed="true">第一關｜整數練習</button>
-    <button type="button" data-level="2" aria-pressed="false">第二關｜分數進階練習</button>
-    <button type="button" data-level="3" aria-pressed="false">第三關｜小數進階練習</button>
+    <button type="button" data-level="2" aria-pressed="false">第二關｜分數與小數進階練習</button>
   </nav>
   <p id="progress" aria-live="polite"></p>
   <p id="question-number">第 1 題</p>
@@ -99,20 +98,16 @@
   const integerLetters = ['A', 'B', 'C', 'D'];
   let letters = integerLetters;
   // Each advanced unit is stored as 60 exact parts to support thirds, quarters and tenths.
-  const advanced = {
-    2: [
+  const advanced = [
       {min:-3, max:3, divisions:{'-3':2,'-1':10,2:4},
         points:{A:-150,B:165,C:-48}, labels:{A:'−2 1/2',B:'2 3/4',C:'−0.8'}},
       {min:-4, max:2, divisions:{'-4':2,'-3':10,'-2':4,'-1':3,1:2}, read:true,
-        points:{A:-20,B:-105,C:90,D:-144}}
-    ],
-    3: [
-      {min:-3, max:3, divisions:{'-3':10,'-2':5,2:2},
+        points:{A:-20,B:-105,C:90,D:-144}},
+      {min:-3, max:3, divisions:{'-3':10,'-2':5,2:2}, decimal:true,
         points:{A:150,B:-84,C:-126}, labels:{A:'2.5',B:'−1 2/5',C:'−2.1'}},
-      {min:-7, max:5, divisions:{4:2}, read:true, sparseLabels:true,
+      {min:-7, max:5, divisions:{4:2}, read:true, sparseLabels:true, decimal:true,
         points:{A:120,B:-180,C:270,D:-60}}
-    ]
-  };
+  ];
   let level = 1;
   let active = null;
   let recent = [];
@@ -145,7 +140,7 @@
       const letter = letters.find(letter => answers[letter] === value);
       if (letter) return active.labels[letter];
     }
-    if (n % 60 === 0 || (level === 3 && n % 3 === 0)) return display(value / 60);
+    if (n % 60 === 0 || (active.decimal && n % 3 === 0)) return display(value / 60);
     const gcd = (a,b) => b ? gcd(b,a % b) : a;
     const remainder = n % 60;
     const divisor = gcd(remainder,60);
@@ -466,9 +461,8 @@
   }
 
   function advancedQuestion() {
-    const templates = advanced[level];
-    const template = templates[(questionNumber - 1) % templates.length];
-    const cycle = Math.floor((questionNumber - 1) / templates.length);
+    const template = advanced[(questionNumber - 1) % advanced.length];
+    const cycle = Math.floor((questionNumber - 1) / advanced.length);
     if (cycle === 0) return template;
     const shift = [0,1,-1,2,-2,3,-3][cycle % 7];
     const points = Object.fromEntries(Object.entries(template.points).map(([letter,value]) => [letter,value + shift*60]));
