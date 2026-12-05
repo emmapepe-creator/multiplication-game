@@ -11,14 +11,78 @@
 .axis-mark.point i{z-index:2}
 .axis-hint{display:block;margin:12px auto 0;font-size:16px;padding:8px 14px}
 .axis-hint[hidden]{display:none}
-</style></head><body><main class="app"><h1>➕ 正負數相加</h1><p class="sub">國一數學｜用正負籌碼練習整數加法，再用數線找兩點距離。</p><section id="menu" class="screen on"><div class="rule"><b>＋1</b> 和 <b>−1</b> 放在一起會抵銷，合起來是 <b>0</b>。<br>先看籌碼，再算答案，不急著背口訣。</div><div class="cards"><button class="card" data-level="1"><div class="emoji">🔵＋🔵</div><b>第一關｜正數＋正數</b><span>兩組正籌碼合在一起，數一數共有多少個＋。</span></button><button class="card" data-level="2"><div class="emoji">🔴＋🔴</div><b>第二關｜負數＋負數</b><span>兩組負籌碼合在一起，數一數共有多少個−。</span></button><button class="card" data-level="3"><div class="emoji">🔵⚡🔴</div><b>第三關｜異號相加</b><span>正數＋負數、負數＋正數隨機出題，先配對抵銷，再看剩下什麼。</span></button><button class="card" data-level="4"><div class="emoji">🔵🔴</div><b>第四關｜混合模式</b><span>混合練習正數＋正數、負數＋負數和異號相加。</span></button><button class="card" data-level="5"><div class="emoji">📏</div><b>第五關｜數線上兩點的距離</b><span>在數線上找出兩點，數一數它們相隔幾格。</span></button></div><p class="status">最近 6 題答對至少 5 題即可過關。</p><div class="actions"><a class="secondary" href="../../" target="_top">← 回數學遊戲入口</a></div></section><section id="game" class="screen"><div class="top"><span class="pill" id="lab"></span><span class="pill">總答題 <span id="total">0</span> 題</span></div><div class="prompt" id="prompt">看正負籌碼，算出答案。</div><div class="q" id="q"></div><div class="visual"><div class="visual-title" id="vtitle"></div><div class="chips" id="chips"></div><button class="secondary axis-hint" id="axis-hint" type="button" hidden>顯示數線提示</button><div class="visual-note" id="vnote"></div></div><div class="answers" id="answers"></div><div class="feedback" id="feedback"></div><div class="history" id="history"></div><div class="status" id="status"></div><div class="actions"><button class="primary" id="next" hidden>下一題</button><button class="secondary" id="back">回到選關</button></div></section><section id="result" class="screen"><div class="result"><div class="t">🏆</div><h2 id="rt"></h2><p id="sum"></p><div class="actions"><button class="primary" id="again">再挑戰一次</button><button class="secondary" id="choose">選其他關卡</button><a class="secondary" href="../../" target="_top">回數學遊戲入口</a></div></div></section></main><script>const $=x=>document.getElementById(x),labs=['','第一關｜正數＋正數','第二關｜負數＋負數','第三關｜異號相加','第四關｜混合模式','第五關｜數線上兩點的距離'];let level=1,recent=[],total=0,correct=0,cur,locked=false;const R=(a,b)=>Math.floor(Math.random()*(b-a+1))+a,fmt=n=>n>0?'＋'+n:n<0?'−'+Math.abs(n):'0';function show(x){document.querySelectorAll('.screen').forEach(e=>e.classList.remove('on'));$(x).classList.add('on')}function start(n){level=n;recent=[];total=correct=0;$('lab').textContent=labs[n];show('game');render();newQ()}const distanceExamples = [
+.group-terms{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.35em;font-size:clamp(17px,4vw,25px);font-weight:800}.group-term{padding:.12em .3em;border-radius:.35em}.group-term.highlight{background:#d8f3e5;color:#155a38}.group-equation{margin:.3em;text-align:center}.q.group-question{font-size:clamp(20px,5.5vw,44px)}</style></head><body><main class="app"><h1>➕ 正負數相加</h1><p class="sub">國一數學｜練習整數加法、數線上兩點距離，以及用交換律與結合律簡化計算。</p><section id="menu" class="screen on"><div class="rule"><b>＋1</b> 和 <b>−1</b> 放在一起會抵銷，合起來是 <b>0</b>。<br>先看籌碼，再算答案，不急著背口訣。</div><div class="cards"><button class="card" data-level="1"><div class="emoji">🔵＋🔵</div><b>第一關｜正數＋正數</b><span>兩組正籌碼合在一起，數一數共有多少個＋。</span></button><button class="card" data-level="2"><div class="emoji">🔴＋🔴</div><b>第二關｜負數＋負數</b><span>兩組負籌碼合在一起，數一數共有多少個−。</span></button><button class="card" data-level="3"><div class="emoji">🔵⚡🔴</div><b>第三關｜異號相加</b><span>正數＋負數、負數＋正數隨機出題，先配對抵銷，再看剩下什麼。</span></button><button class="card" data-level="4"><div class="emoji">🔵🔴</div><b>第四關｜混合模式</b><span>混合練習正數＋正數、負數＋負數和異號相加。</span></button><button class="card" data-level="5"><div class="emoji">📏</div><b>第五關｜數線上兩點的距離</b><span>在數線上找出兩點，數一數它們相隔幾格。</span></button><button class="card" data-level="6"><div class="emoji">➕</div><b>第六關｜交換律與結合律</b><span>調換相加順序，先把能抵銷或湊成整百、整千的兩項合在一起。</span></button></div><p class="status">最近 6 題答對至少 5 題即可過關。</p><div class="actions"><a class="secondary" href="../../" target="_top">← 回數學遊戲入口</a></div></section><section id="game" class="screen"><div class="top"><span class="pill" id="lab"></span><span class="pill">總答題 <span id="total">0</span> 題</span></div><div class="prompt" id="prompt">看正負籌碼，算出答案。</div><div class="q" id="q"></div><div class="visual"><div class="visual-title" id="vtitle"></div><div class="chips" id="chips"></div><button class="secondary axis-hint" id="axis-hint" type="button" hidden>顯示數線提示</button><div class="visual-note" id="vnote"></div></div><div class="answers" id="answers"></div><div class="feedback" id="feedback"></div><div class="history" id="history"></div><div class="status" id="status"></div><div class="actions"><button class="primary" id="next" hidden>下一題</button><button class="secondary" id="back">回到選關</button></div></section><section id="result" class="screen"><div class="result"><div class="t">🏆</div><h2 id="rt"></h2><p id="sum"></p><div class="actions"><button class="primary" id="again">再挑戰一次</button><button class="secondary" id="choose">選其他關卡</button><a class="secondary" href="../../" target="_top">回數學遊戲入口</a></div></div></section></main><script>const $=x=>document.getElementById(x),labs=['','第一關｜正數＋正數','第二關｜負數＋負數','第三關｜異號相加','第四關｜混合模式','第五關｜數線上兩點的距離','第六關｜交換律與結合律'];let level=1,recent=[],total=0,correct=0,cur,locked=false;const R=(a,b)=>Math.floor(Math.random()*(b-a+1))+a,fmt=n=>n>0?'＋'+n:n<0?'−'+Math.abs(n):'0';function show(x){document.querySelectorAll('.screen').forEach(e=>e.classList.remove('on'));$(x).classList.add('on')}function start(n){level=n;recent=[];total=correct=0;$('lab').textContent=labs[n];show('game');render();newQ()}const distanceExamples = [
   {left:'A', a:2, right:'B', b:7},
   {left:'C', a:-5, right:'D', b:-1},
   {left:'E', a:-3, right:'F', b:7},
   {left:'C', a:-2, right:'D', b:3, diagram:true}
 ];
 const coordinate = n => String(n).replace('-', '−');
-const answerLabel = n => level === 5 ? String(n) : fmt(n);
+const answerLabel = n => level >= 5 ? coordinate(n) : fmt(n);
+const groupingExamples = [
+  [-241, 250, 241],
+  [-368, -1254, -632],
+  [-1998, 1500, -2002],
+  [457, 531, -457],
+  [-8888, 4628, 8886]
+];
+const term = n => n < 0 ? '(' + coordinate(n) + ')' : coordinate(n);
+
+function makeGrouping() {
+  const example = groupingExamples[total];
+  if (example) {
+    const [a, b, c] = example;
+    return {a, b, c, answer:a + b + c};
+  }
+  const kind = (total - groupingExamples.length) % 3;
+  const sign = R(0, 1) === 0 ? -1 : 1;
+  const middle = R(230, 4300);
+  let a, b, c;
+  if (kind === 1) {
+    const target = [1000, 2000, 4000][R(0, 2)];
+    const part = R(101, target - 101);
+    a = sign * part;
+    b = -middle;
+    c = sign * (target - part);
+  } else {
+    a = sign * R(120, 8900);
+    b = middle;
+    c = -a + (kind === 0 ? 0 : sign * R(1, 9));
+  }
+  return {a, b, c, answer:a + b + c};
+}
+
+function groupingVisual({a,b,c,answer}, hint = false, after = false) {
+  const box = $('chips');
+  box.innerHTML = '';
+  const terms = document.createElement('div');
+  terms.className = 'group-terms';
+  const ordered = after ? [a,c,b] : [a,b,c];
+  ordered.forEach((value, index) => {
+    if (index) terms.appendChild(document.createTextNode('＋'));
+    const card = document.createElement('span');
+    const inPair = after ? index < 2 : index !== 1;
+    card.className = 'group-term' + ((hint || after) && inPair ? ' highlight' : '');
+    card.textContent = term(value);
+    terms.appendChild(card);
+  });
+  box.appendChild(terms);
+  $('vtitle').textContent = after ? '先算交換順序後的前兩項' : '哪兩項先加比較好算？';
+  $('vnote').textContent = after
+    ? '[' + term(a) + ' ＋ ' + term(c) + '] ＋ ' + term(b) + ' ＝ ' +
+      term(a+c) + ' ＋ ' + term(b) + ' ＝ ' + coordinate(answer)
+    : hint ? '用交換律把標色的兩項放在一起，再用結合律先算這一組。'
+      : '找出可以抵銷、湊成整百或整千，或加起來接近 0 的兩項。';
+}
+
+function groupingOptions({a,b,c,answer}) {
+  const options = new Set([answer]);
+  for (const value of [a+c, b, -answer, answer+1, answer-1, answer+10]) {
+    options.add(value);
+    if (options.size === 4) break;
+  }
+  return [...options];
+}
 
 function makeDistance() {
   const example = distanceExamples[total];
@@ -69,6 +133,7 @@ function distanceOptions(c) {
 
 function make(){
   if (level === 5) return makeDistance();
+  if (level === 6) return makeGrouping();
   const type = level === 4 ? R(1, 3) : level;
   let a, b;
   if (type === 3) {
@@ -82,10 +147,13 @@ function make(){
   }
   return {a, b, answer: a + b};
 }
-function chip(sign,paired=false){let s=document.createElement('span');s.className='chip '+(sign>0?'pos':'neg')+(paired?' pair':'');s.textContent=sign>0?'+':'−';return s}function visual(c,after=false){let box=$('chips');box.innerHTML='';let pa=Math.abs(c.a),pb=Math.abs(c.b),mixed=c.a*c.b<0,pairs=mixed?Math.min(pa,pb):0;if(!after){for(let i=0;i<pa;i++)box.appendChild(chip(Math.sign(c.a)));for(let i=0;i<pb;i++)box.appendChild(chip(Math.sign(c.b)));$('vtitle').textContent=mixed?'先找找看：哪些＋和−可以配成一對？':'把兩組同號籌碼合在一起';$('vnote').textContent=mixed?'每一組「＋1、−1」會抵銷成 0。':'同號不用抵銷，直接合併數量。'}else{for(let i=0;i<pairs;i++){box.appendChild(chip(1,true));box.appendChild(chip(-1,true))}let left=Math.abs(c.answer);for(let i=0;i<left;i++)box.appendChild(chip(Math.sign(c.answer)));$('vtitle').textContent=mixed?pairs+' 對正負籌碼抵銷後':'合併後';$('vnote').textContent=c.answer===0?'全部剛好抵銷，所以答案是 0。':'最後剩下 '+left+' 個「'+(c.answer>0?'＋':'−')+'」，所以答案是 '+fmt(c.answer)+'。'}}function newQ(){locked=false;$('next').hidden=true;$('feedback').textContent='';cur=make();
+function chip(sign,paired=false){let s=document.createElement('span');s.className='chip '+(sign>0?'pos':'neg')+(paired?' pair':'');s.textContent=sign>0?'+':'−';return s}function visual(c,after=false){let box=$('chips');box.innerHTML='';let pa=Math.abs(c.a),pb=Math.abs(c.b),mixed=c.a*c.b<0,pairs=mixed?Math.min(pa,pb):0;if(!after){for(let i=0;i<pa;i++)box.appendChild(chip(Math.sign(c.a)));for(let i=0;i<pb;i++)box.appendChild(chip(Math.sign(c.b)));$('vtitle').textContent=mixed?'先找找看：哪些＋和−可以配成一對？':'把兩組同號籌碼合在一起';$('vnote').textContent=mixed?'每一組「＋1、−1」會抵銷成 0。':'同號不用抵銷，直接合併數量。'}else{for(let i=0;i<pairs;i++){box.appendChild(chip(1,true));box.appendChild(chip(-1,true))}let left=Math.abs(c.answer);for(let i=0;i<left;i++)box.appendChild(chip(Math.sign(c.answer)));$('vtitle').textContent=mixed?pairs+' 對正負籌碼抵銷後':'合併後';$('vnote').textContent=c.answer===0?'全部剛好抵銷，所以答案是 0。':'最後剩下 '+left+' 個「'+(c.answer>0?'＋':'−')+'」，所以答案是 '+fmt(c.answer)+'。'}}function newQ(){locked=false;$('next').hidden=true;$('next').textContent='下一題';$('feedback').textContent='';cur=make();
   const distance = level === 5;
-  $('axis-hint').hidden = !distance;
-  $('prompt').textContent = distance ? '求數線上兩點的直線距離。' : '看正負籌碼，算出答案。';
+  const grouping = level === 6;
+  $('q').classList.toggle('group-question', grouping);
+  $('axis-hint').hidden = !distance && !grouping;
+  $('axis-hint').textContent = grouping ? '提示：哪兩項先算？' : '顯示數線提示';
+  $('prompt').textContent = grouping ? '利用加法交換律與結合律，算出三個整數的和。' : distance ? '求數線上兩點的直線距離。' : '看正負籌碼，算出答案。';
   if (distance) {
     const points = cur.left + '(' + coordinate(cur.a) + ')、' + cur.right + '(' + coordinate(cur.b) + ')';
     $('q').textContent = (cur.diagram ? '看圖：' : points + '，') + cur.left + cur.right + ' ＝ ？';
@@ -96,11 +164,16 @@ function chip(sign,paired=false){let s=document.createElement('span');s.classNam
       $('q').appendChild(coordinates);
     }
     distanceVisual(cur);
+  } else if (grouping) {
+    $('q').textContent = [cur.a,cur.b,cur.c].map(term).join(' ＋ ') + ' ＝ ？';
+    groupingVisual(cur);
   } else {
     $('q').textContent = '('+fmt(cur.a)+') ＋ ('+fmt(cur.b)+') ＝ ？';
     visual(cur,false);
   }
-  let opts=distance ? distanceOptions(cur) : [cur.answer,-cur.answer,cur.a-cur.b,cur.answer+(Math.random()<.5?1:-1)];opts=[...new Set(opts)];while(opts.length<4){let z=R(-16,16);if(!opts.includes(z))opts.push(z)}let box=$('answers');box.innerHTML='';opts.slice(0,4).sort(()=>Math.random()-.5).forEach(n=>{let b=document.createElement('button');b.className='ans';b.textContent=answerLabel(n);b.onclick=()=>check(b,n);box.appendChild(b)})}function check(btn,n){if(locked)return;locked=true;total++;let ok=n===cur.answer;if(ok)correct++;recent.push(ok);if(recent.length>6)recent.shift();[...$('answers').children].forEach(b=>{b.disabled=true;if(b.textContent===answerLabel(cur.answer))b.classList.add('ok')});if(!ok)btn.classList.add('no');$('axis-hint').hidden=true;
+  let opts=grouping ? groupingOptions(cur) : distance ? distanceOptions(cur) : [cur.answer,-cur.answer,cur.a-cur.b,cur.answer+(Math.random()<.5?1:-1)];opts=[...new Set(opts)];while(opts.length<4){let z=R(-16,16);if(!opts.includes(z))opts.push(z)}let box=$('answers');box.innerHTML='';opts.slice(0,4).sort(()=>Math.random()-.5).forEach(n=>{let b=document.createElement('button');b.className='ans';b.textContent=answerLabel(n);b.onclick=()=>check(b,n);box.appendChild(b)})}function check(btn,n){if(locked)return;locked=true;total++;let ok=n===cur.answer;if(ok)correct++;recent.push(ok);if(recent.length>6)recent.shift();[...$('answers').children].forEach(b=>{b.disabled=true;if(b.textContent===answerLabel(cur.answer))b.classList.add('ok')});if(!ok)btn.classList.add('no');$('axis-hint').hidden=true;
   if (level === 5) distanceVisual(cur,true,true);
+  else if (level === 6) groupingVisual(cur,true,true);
   else visual(cur,true);
-  let mixed=cur.a*cur.b<0,tip=level===5?'兩點的距離等於相隔的格數。':mixed?'異號相加：＋1 和 −1 一對一抵銷，再看剩下哪一種籌碼。':'同號相加：把籌碼合在一起，符號保持不變。';$('feedback').textContent=(ok?'✅ 答對了！ ':'❌ 正確答案是 '+answerLabel(cur.answer)+'。 ')+tip;$('feedback').style.color=ok?'#2e7d32':'#c62828';render();if(recent.length===6&&recent.filter(Boolean).length>=5)setTimeout(pass,600);else $('next').hidden=false}function render(){$('total').textContent=total;let h=$('history');h.innerHTML='';for(let i=0;i<6;i++){let d=document.createElement('span');d.className='dot';if(i<recent.length){d.textContent=recent[i]?'✓':'×';d.classList.add(recent[i]?'ok':'no')}else d.textContent='•';h.appendChild(d)}$('status').textContent='最近 '+recent.length+'/6 題｜答對 '+recent.filter(Boolean).length+' 題｜過關需 5 題'}function pass(){$('rt').textContent=labs[level]+' 過關！';$('sum').textContent='共作答 '+total+' 題，答對 '+correct+' 題。';show('result')}document.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>start(+b.dataset.level));$('axis-hint').onclick=()=>{distanceVisual(cur,true);$('axis-hint').hidden=true};$('next').onclick=newQ;$('back').onclick=$('choose').onclick=()=>show('menu');$('again').onclick=()=>start(level);</script></body></html>
+  let mixed=cur.a*cur.b<0,tip=level===6?'交換律可以調換順序，結合律可以改變先算哪一組。':level===5?'兩點的距離等於相隔的格數。':mixed?'異號相加：＋1 和 −1 一對一抵銷，再看剩下哪一種籌碼。':'同號相加：把籌碼合在一起，符號保持不變。';$('feedback').textContent=(ok?'✅ 答對了！ ':'❌ 正確答案是 '+answerLabel(cur.answer)+'。 ')+tip;$('feedback').style.color=ok?'#2e7d32':'#c62828';render();if(qualified()&&level!==6)setTimeout(pass,600);else{$('next').textContent=qualified()?'查看過關結果':'下一題';$('next').hidden=false}}function qualified(){return recent.length===6&&recent.filter(Boolean).length>=5}
+function render(){$('total').textContent=total;let h=$('history');h.innerHTML='';for(let i=0;i<6;i++){let d=document.createElement('span');d.className='dot';if(i<recent.length){d.textContent=recent[i]?'✓':'×';d.classList.add(recent[i]?'ok':'no')}else d.textContent='•';h.appendChild(d)}$('status').textContent='最近 '+recent.length+'/6 題｜答對 '+recent.filter(Boolean).length+' 題｜過關需 5 題'}function pass(){$('rt').textContent=labs[level]+' 過關！';$('sum').textContent='共作答 '+total+' 題，答對 '+correct+' 題。';show('result')}document.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>start(+b.dataset.level));$('axis-hint').onclick=()=>{if(level===6) groupingVisual(cur,true);else distanceVisual(cur,true);$('axis-hint').hidden=true};$('next').onclick=()=>{if(level===6&&qualified())pass();else newQ()};$('back').onclick=$('choose').onclick=()=>show('menu');$('again').onclick=()=>start(level);</script></body></html>
