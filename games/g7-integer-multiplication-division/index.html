@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>國一數學｜整數的乘除運算</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:20px;background:#edf5f9;color:#183449;font:17px/1.65 "Microsoft JhengHei",system-ui,sans-serif}
+main{max-width:760px;margin:auto;background:white;border-radius:22px;padding:clamp(18px,5vw,36px)}
+h1{font-size:clamp(24px,5vw,36px);margin:0}
+h2{font-size:1.25rem;margin:.4em 0}
+p{margin:.65em 0}
+.top,.actions,.history{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.top{justify-content:space-between}
+.panel{background:#edf5f9;padding:16px;border-radius:12px;margin:16px 0}
+.answers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0}
+button,.link{font:inherit;font-weight:700;border-radius:10px;padding:10px 16px;cursor:pointer}
+button{border:2px solid #b5cddc;background:white;color:inherit}
+.ans{min-height:54px;font-size:clamp(16px,4vw,22px)}
+.ans.ok,.dot.ok{background:#e1f6e9;color:#16603a;border-color:#52a977}
+.ans.no,.dot.no{background:#fce6e6;color:#8a2631;border-color:#c96670}
+button:disabled{cursor:default}
+button:focus-visible,.link:focus-visible{outline:3px solid #106598;outline-offset:3px}
+.dot{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#edf5f9}
+#feedback{min-height:28px}
+#next,#again{background:#164d6c;border-color:#164d6c;color:white}
+#hint-text{white-space:pre-line}
+.link{color:#164d6c;padding-inline:0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>整數的乘除運算</h1>
+  <div class="top"><h2 id="lab">第一關｜從情境列乘法算式</h2><span>已作答 <span id="total">0</span>／8 題</span></div>
+  <section id="exercise">
+    <p id="q" class="panel"></p>
+    <p>選出能表示情境的乘法算式。</p>
+    <button id="hint" type="button" aria-expanded="false" aria-controls="hint-text">看正負號提示</button>
+    <p id="hint-text" hidden></p>
+    <div id="answers" class="answers"></div>
+    <div id="feedback" aria-live="polite"></div>
+  </section>
+  <p id="result" tabindex="-1" hidden></p>
+  <p id="history" class="history" aria-label="作答紀錄"></p>
+  <div class="actions">
+    <button id="next" type="button" hidden>下一題</button>
+    <button id="again" type="button" hidden>再練習一次</button>
+    <a class="link" href="../../" target="_top">回數學遊戲入口</a>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const questions = [
+  {rate:5, days:3},
+  {rate:-7, days:3},
+  {rate:6, days:-4},
+  {rate:-8, days:4},
+  {rate:-3, days:4, unit:'公斤', interval:'個月', subject:'庫存', prompt:'倉庫的米每個月減少 3 公斤。4 個月後的庫存和現在相比，相差多少公斤？'},
+  {rate:3, days:-4, unit:'公斤', interval:'個月', subject:'庫存', prompt:'倉庫的米每個月增加 3 公斤。4 個月前的庫存和現在相比，相差多少公斤？'},
+  {rate:3, days:3, unit:'公斤', interval:'個間隔', subject:'庫存', reference:'第 1 次盤點', note:'從第 1 次到第 4 次，共經過 3 個間隔。', prompt:'倉庫每半年盤點一次，每次盤點時，米的庫存都比上次多 3 公斤。第 4 次盤點和第 1 次相比，庫存相差多少公斤？'},
+  {rate:-3, days:-4, unit:'公斤', interval:'個月', subject:'庫存', prompt:'倉庫的米每個月減少 3 公斤。4 個月前的庫存和現在相比，相差多少公斤？'}
+];
+const signed = number => (number < 0 ? '−' : '＋') + Math.abs(number);
+const expression = (rate, days) => '(' + signed(rate) + ') × (' + signed(days) + ')';
+let results = [];
+let locked = false;
+
+function showQuestion() {
+  locked = false;
+  const {rate, days, prompt, note} = questions[results.length];
+  const trend = rate > 0 ? '上升' : '下降';
+  const period = days > 0 ? '後' : '前';
+  $('q').textContent = prompt || '若水庫的水位每一天' + trend + Math.abs(rate) + ' 公分，那麼 ' + Math.abs(days) + ' 天' + period + '的水位比現在高或低幾公分？';
+  $('hint-text').textContent = '每一個間隔的變化，增加記為正，減少記為負。\n從比較的基準往後記為正，往前記為負。' + (note ? '\n' + note : '');
+  $('hint-text').hidden = true;
+  $('hint').setAttribute('aria-expanded', 'false');
+  $('feedback').textContent = '';
+  $('next').hidden = true;
+  const options = [[rate, days], [rate, -days], [-rate, days], [-rate, -days]];
+  for (let i = options.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [options[i], options[j]] = [options[j], options[i]];
+  }
+  $('answers').replaceChildren();
+  for (const [rateOption, daysOption] of options) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'ans';
+    button.textContent = expression(rateOption, daysOption);
+    button.onclick = () => answer(button, rateOption, daysOption);
+    $('answers').append(button);
+  }
+}
+
+function renderProgress() {
+  $('total').textContent = results.length;
+  $('history').replaceChildren();
+  questions.forEach((_, index) => {
+    const dot = document.createElement('span');
+    const result = results[index];
+    dot.className = 'dot';
+    dot.textContent = result === undefined ? '•' : result ? '✓' : '×';
+    dot.setAttribute('aria-label', '第 ' + (index + 1) + ' 題' + (result === undefined ? '未作答' : result ? '答對' : '答錯'));
+    if (result !== undefined) dot.classList.add(result ? 'ok' : 'no');
+    $('history').append(dot);
+  });
+}
+
+function answer(button, rateOption, daysOption) {
+  if (locked) return;
+  locked = true;
+  const {rate, days, unit = '公分', interval = '天', subject = '水位', reference = '現在', note = ''} = questions[results.length];
+  const correct = rateOption === rate && daysOption === days;
+  const correctExpression = expression(rate, days);
+  const difference = rate * days;
+  results.push(correct);
+  for (const option of $('answers').children) {
+    option.disabled = true;
+    if (option.textContent === correctExpression) option.classList.add('ok');
+  }
+  if (!correct) button.classList.add('no');
+
+  $('feedback').textContent = (correct ? '答對了。' : '請再核對兩個因數的正負號。')
+    + ' ' + note + ' 每一個間隔的' + subject + '變化是 ' + signed(rate) + ' ' + unit
+    + '，相對於' + reference + '的時間是 ' + signed(days) + ' ' + interval + '。'
+    + ' ' + correctExpression + ' ＝ ' + signed(difference) + '（' + unit + '），所以比' + reference
+    + (difference > 0 ? '高 ' : '低 ') + Math.abs(difference) + ' ' + unit + '。';
+  renderProgress();
+  $('next').textContent = results.length < questions.length ? '下一題' : '看結果';
+  $('next').hidden = false;
+}
+
+$('hint').onclick = () => {
+  $('hint-text').hidden = !$('hint-text').hidden;
+  $('hint').setAttribute('aria-expanded', String(!$('hint-text').hidden));
+};
+$('next').onclick = () => {
+  if (results.length < questions.length) {
+    showQuestion();
+    $('hint').focus();
+    return;
+  }
+  const correct = results.filter(Boolean).length;
+  $('exercise').hidden = true;
+  $('next').hidden = true;
+  $('result').textContent = '共答對 ' + correct + '／' + questions.length + ' 題。'
+    + (correct === questions.length ? ' 第一關過關！' : ' 再練習一次，看看能不能八題全對。');
+  $('result').hidden = false;
+  $('again').hidden = false;
+  $('result').focus();
+};
+$('again').onclick = () => {
+  results = [];
+  $('result').hidden = true;
+  $('again').hidden = true;
+  $('exercise').hidden = false;
+  renderProgress();
+  showQuestion();
+  $('hint').focus();
+};
+renderProgress();
+showQuestion();
+</script>
+</body>
+</html>
