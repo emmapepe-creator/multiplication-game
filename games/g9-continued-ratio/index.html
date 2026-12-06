@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>國三數學｜連比例</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#ecf4f8;color:#19384b;font:17px/1.6 system-ui,"Microsoft JhengHei",sans-serif}
+main{max-width:740px;margin:16px auto;border-radius:20px;background:white;padding:clamp(16px,5vw,38px)}
+h1{margin:0;font-size:clamp(27px,6vw,39px)}h2{margin:.2em 0;font-size:1.25em}
+#q,.guide{margin:16px 0;background:#edf5f9;padding:16px;border-radius:12px}
+#q{font-size:clamp(20px,5vw,34px);font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
+.fields,.actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:12px 0}
+.fields label{display:flex;align-items:center;gap:6px}
+input,button{font:inherit;color:inherit;border:1px solid #628597;border-radius:8px;padding:8px 12px;background:white;min-height:44px}
+input{width:8rem}button{cursor:pointer}#check,nav button[aria-pressed=true]{background:#164e69;color:white}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #a04e12;outline-offset:2px}
+#feedback p{margin:.35em 0}#status{font-weight:750}.good{color:#14603e}.bad{color:#922632}
+#work,#hint-text{white-space:pre-line}#progress{color:#375466}[hidden]{display:none!important}
+</style></head>
+<body><main>
+<h1>連比例</h1>
+<nav class="actions" aria-label="選擇關卡">
+  <button id="level1" type="button" aria-pressed="true">第一關｜求連比 1</button>
+  <button id="level2" type="button" aria-pressed="false">第二關｜求連比 2</button>
+  <button id="level3" type="button" aria-pressed="false">第三關｜求連比 3</button>
+  <button id="level4" type="button" aria-pressed="false">第四關｜求連比 4</button>
+</nav>
+<h2 id="lab">第一關｜求連比 1</h2>
+<p id="intro">相等的連比中，每一組對應項都乘上同一個非零倍數。</p>
+<p id="q" tabindex="-1"></p>
+<button id="hint" type="button" aria-controls="hint-text" aria-expanded="false">看倍數提示</button>
+<p id="hint-text" class="guide" hidden></p>
+<form id="exercise" novalidate>
+  <div class="fields">
+    <label><span id="x-label">x ＝</span> <input id="x" type="text" autocomplete="off" spellcheck="false" aria-describedby="format"></label>
+    <label><span id="y-label">y ＝</span> <input id="y" type="text" autocomplete="off" spellcheck="false" aria-describedby="format"></label>
+    <label id="z-field" hidden>c ＝ <input id="z" type="text" autocomplete="off" spellcheck="false" aria-describedby="format"></label>
+    <button id="check" type="submit">檢查答案</button>
+  </div>
+  <p id="format">可輸入整數、分數或有限小數，例如 −5、8/3、7.5。</p>
+</form>
+<div id="feedback" aria-live="polite"><p id="status"></p><p id="work"></p></div>
+<p id="progress" aria-live="polite"></p>
+<div class="actions">
+  <button id="next" type="button" hidden>下一題</button>
+  <button id="again" type="button" hidden>重新挑戰</button>
+  <a href="../../" target="_top">回數學遊戲入口</a>
+</div>
+</main><script>
+const $ = id=>document.getElementById(id);
+const roll=(min,max)=>Math.floor(Math.random()*(max-min+1))+min;
+const kinds=[
+  {known:0,den:1},{known:1,den:1},{known:2,den:2},
+  {known:0,den:3},{known:1,den:5,negative:true},{known:2,den:1},
+  {known:1,den:2},{known:0,den:1}
+];
+const positions=['第一','第二','第三'];
+let level=1;
+let total=0,correctTotal=0,recent=[],current,locked=false,passed=false;
+
+function fraction(n,d) {
+  const gcd=(a,b)=>b===0n?a:gcd(b,a%b);
+  const divisor=gcd(n<0n?-n:n,d<0n?-d:d);
+  const sign=d<0n?-1n:1n;
+  return {n:sign*n/divisor,d:sign*d/divisor};
+}
+function showNumber({n,d}) {
+  return String(n).replace('-','−')+(d===1n?'':'/'+d);
+}
+function term(value) {
+  return value.startsWith('−')?'('+value+')':value;
+}
+function parse(value) {
+  const text=value.normalize('NFKC').replace(/−/g,'-').trim();
+  if (text.length>40) return null;
+  const ratio=text.match(/^([+-]?\d+)\s*\/\s*([+-]?\d+)$/);
+  if (ratio) {
+    const d=BigInt(ratio[2]);
+    return d===0n?null:fraction(BigInt(ratio[1]),d);
+  }
+  const decimal=text.match(/^([+-]?)(?:(\d+)(?:\.(\d*))?|\.(\d+))$/);
+  if (!decimal) return null;
+  const digits=decimal[3]||decimal[4]||'';
+  const numerator=BigInt((decimal[2]||'0')+digits)*(decimal[1]==='-'?-1n:1n);
+  return fraction(numerator,10n**BigInt(digits.length));
+}
+const equal=(a,b)=>a.n===b.n&&a.d===b.d;
+
+function makeQuestion(index) {
+  const {known,den,negative}=kinds[index%kinds.length];
+  const n=den===1?roll(2,6):den*roll(0,1)+1+den*(den===2?1:0);
+  const scale=fraction(BigInt(negative?-n:n),BigInt(den));
+  const left=Array.from({length:3},(_,i)=>i===known?den*roll(2,4):den===1?roll(2,12):den*roll(1,2)+roll(1,den-1));
+  if (negative) left[(known+1)%3]*=-1;
+  const values=left.map(a=>fraction(BigInt(a)*scale.n,scale.d));
+  const unknown=left.map((_,i)=>i).filter(i=>i!==known);
+  const right=left.map((_,i)=>i===known?term(showNumber(values[i])):i===unknown[0]?'x':'y');
+  const equation=left.map(n=>term(showNumber(fraction(BigInt(n),1n)))).join(' : ')+' ＝ '+right.join(' : ');
+  return {known,left,values,unknown,scale,equation};
+}
+function makeCombinedQuestion(index) {
+  const a=roll(2,11), b=roll(2,11), c=roll(2,11);
+  const shared=index%2===0?'b':'c';
+  const equation=shared==='b'?'a : b ＝ '+a+' : '+b+'，b : c ＝ '+b+' : '+c:
+    'a : c ＝ '+a+' : '+c+'，b : c ＝ '+b+' : '+c;
+  return {equation,shared,values:[a,b,c].map(n=>fraction(BigInt(n),1n))};
+}
+function makeMixedQuestion(index) {
+  const a=roll(2,11),b=roll(2,11),c=roll(2,11);
+  const patterns=[
+    {equation:'a : '+a+' ＝ b : '+b+'，且 a : c ＝ '+a+' : '+c,
+      rewrite:'a : b ＝ '+a+' : '+b+'，a : c ＝ '+a+' : '+c,shared:'a'},
+    {equation:'a : '+a+' ＝ c : '+c+'，且 b : '+b+' ＝ c : '+c,
+      rewrite:'a : c ＝ '+a+' : '+c+'，b : c ＝ '+b+' : '+c,shared:'c'},
+    {equation:'a/'+a+' ＝ b/'+b+'，且 b : c ＝ '+b+' : '+c,
+      rewrite:'a : b ＝ '+a+' : '+b+'，b : c ＝ '+b+' : '+c,shared:'b'},
+    {equation:'a/'+a+' ＝ c/'+c+'，且 a/'+a+' ＝ b/'+b,
+      rewrite:'a : c ＝ '+a+' : '+c+'，a : b ＝ '+a+' : '+b,shared:'a'}
+  ];
+  return {...patterns[index%patterns.length],values:[a,b,c].map(n=>fraction(BigInt(n),1n))};
+}
+function makeCoefficientQuestion(index) {
+  const a=roll(2,10),b=roll(2,10),c=roll(2,10);
+  const m=roll(2,4),n=roll(2,4),k=roll(2,4);
+  const simple=index%2===0;
+  const equation=simple?
+    m+'a : b ＝ '+m*a+' : '+b+'，且 b : c ＝ '+b+' : '+c:
+    'a : '+m+'b ＝ '+a+' : '+m*b+'，且 '+n+'a : '+k+'c ＝ '+n*a+' : '+k*c;
+  const rewrite=simple?
+    '把第一組左項的對應數除以 '+m+'，得到 a : b ＝ '+a+' : '+b+'；b : c ＝ '+b+' : '+c:
+    '先將各項的對應數除以自己的係數，得到 a : b ＝ '+a+' : '+b+'，a : c ＝ '+a+' : '+c;
+  return {equation,rewrite,shared:simple?'b':'a',values:[a,b,c].map(x=>fraction(BigInt(x),1n))};
+}
+const inputIds=()=>level===1?['x','y']:['x','y','z'];
+const variableNames=()=>level===1?['x','y']:['a','b','c'];
+function progress() {
+  const marks=recent.map(ok=>ok?'✓':'×').concat(Array(6-recent.length).fill('○'));
+  $('progress').textContent='已作答 '+total+' 題 ｜ '+marks.join(' ')+' ｜ '+(passed?'已過關！':'最近六題答對至少五題過關。');
+}
+function calculation(reveal) {
+  if(level>1){
+    const {shared,values,rewrite}=current;
+    return (rewrite?(level===4?'':'先改寫成 ')+rewrite+'。\n':'')+'兩組比中的 '+shared+' 都對應到 '+showNumber(values['abc'.indexOf(shared)])+'，可以對齊共同項。\n'+
+      (reveal?'按 a、b、c 的順序寫成 '+values.map(showNumber).join(' : ')+'。':'按 a、b、c 的順序把三項寫下來。');
+  }
+  const {known,left,values,unknown,scale}=current;
+  const given=term(showNumber(values[known]));
+  const base=term(String(left[known]).replace('-','−'));
+  const ratio=term(showNumber(scale));
+  const steps=unknown.map((index,i)=>['x','y'][i]+' ＝ '+term(String(left[index]).replace('-','−'))+
+    ' × '+ratio+(reveal?' ＝ '+showNumber(values[index]):''));
+  return positions[known]+'項的對應倍數：'+given+' ÷ '+base+' ＝ '+showNumber(scale)+'\n'+steps.join('， ');
+}
+function showQuestion() {
+  current=[makeQuestion,makeCombinedQuestion,makeMixedQuestion,makeCoefficientQuestion][level-1](total);
+  locked=false;
+  $('q').textContent=current.equation;
+  for(const id of inputIds()){$(id).value='';$(id).disabled=false;}
+  $('check').disabled=false;
+  $('status').textContent=$('work').textContent='';
+  $('status').className='';
+  $('hint-text').textContent=calculation(false);
+  $('hint-text').hidden=$('next').hidden=true;
+  $('hint').setAttribute('aria-expanded','false');
+}
+$('exercise').onsubmit=event=>{
+  event.preventDefault();
+  if (locked) return;
+  const ids=inputIds(), names=variableNames();
+  const inputs=ids.map(id=>parse($(id).value));
+  const invalid=inputs.findIndex(value=>!value);
+  if(invalid!==-1){
+    $('status').textContent='請在 '+names[invalid]+' 填入有效的數值。分母不可為 0。';
+    $('status').className='bad';$(ids[invalid]).focus();return;
+  }
+  locked=true;
+  const expected=level===1?current.unknown.map(index=>current.values[index]):current.values;
+  const matches=inputs.map((value,i)=>equal(value,expected[i]));
+  const isCorrect=level===1?matches.every(Boolean):inputs.every((value,i)=>
+    value.n>0n&&value.n*inputs[0].d*expected[0].n===inputs[0].n*value.d*expected[i].n);
+  total++;if(isCorrect)correctTotal++;
+  recent.push(isCorrect);recent=recent.slice(-6);
+  const recentCorrect=recent.filter(Boolean).length;
+  const qualified=recent.length===6&&recentCorrect>=5;
+  passed ||= qualified;
+  $('status').textContent=level===1?
+    (isCorrect?'x 和 y 都答對了！':matches[0]?'y 需要再檢查。':matches[1]?'x 需要再檢查。':'x 和 y 都需要再檢查。'):
+    (isCorrect?'答對了！':'請確認共同項對齊，並按 a、b、c 的順序填入。');
+  $('status').className=isCorrect?'good':'bad';
+  $('work').textContent=calculation(true);
+  for(const id of ids)$(id).disabled=true;
+  $('check').disabled=true;
+  $('next').textContent=passed?'繼續練習':'下一題';
+  $('next').hidden=false;$('again').hidden=!passed;
+  progress();
+  const label=values=>level===1?values.map((v,i)=>names[i]+' ＝ '+showNumber(v)).join('，'):values.map(showNumber).join(' : ');
+  document.dispatchEvent(new CustomEvent('math-answer',{detail:{
+    question:current.equation,studentAnswer:label(inputs),correctAnswer:label(expected),
+    isCorrect,total,correctTotal,recentCorrect,passed:qualified
+  }}));
+};
+$('hint').onclick=()=>{
+  $('hint-text').hidden=!$('hint-text').hidden;
+  $('hint').setAttribute('aria-expanded',String(!$('hint-text').hidden));
+};
+$('next').onclick=()=>{if(locked){showQuestion();$('q').focus();}};
+$('again').onclick=()=>{
+  total=correctTotal=0;recent=[];passed=false;$('again').hidden=true;
+  progress();showQuestion();$('q').focus();
+};
+function start(selected) {
+  level=selected;
+  for(let i=1;i<=4;i++)$('level'+i).setAttribute('aria-pressed',String(level===i));
+  $('lab').textContent=['第一關｜求連比 1','第二關｜求連比 2','第三關｜求連比 3','第四關｜求連比 4'][level-1];
+  $('intro').textContent=level===1?'相等的連比中，每一組對應項都乘上同一個非零倍數。':
+    level===2?'由兩組比求 a : b : c。先辨認共同項，再依 a、b、c 的順序填答。':
+    level===3?'先把等式改寫成兩個變數的比，再求 a : b : c。':
+    '各項的對應數先除以各自變數前的係數，再把兩組比合起來。';
+  $('x-label').textContent=level===1?'x ＝':'a ＝';
+  $('y-label').textContent=level===1?'y ＝':'b ＝';
+  $('z-field').hidden=level===1;
+  $('hint').textContent=level===1?'看倍數提示':level===2?'看共同項提示':'看改寫提示';
+  $('again').onclick();
+}
+$('level1').onclick=()=>start(1);
+$('level2').onclick=()=>start(2);
+$('level3').onclick=()=>start(3);
+$('level4').onclick=()=>start(4);
+progress();showQuestion();
+</script></body></html>
