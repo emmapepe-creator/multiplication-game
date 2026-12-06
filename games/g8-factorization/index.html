@@ -41,6 +41,10 @@ summary{cursor:pointer;color:#164e69;font-weight:700}
 const $=id=>document.getElementById(id);
 const roll=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
 const examples=[[2,5],[6,7],[-2,8],[-3,7]];
+const practice=[
+  [3,4,false],[-4,-5,true],[-5,2,false],[6,-6,true],[4,4,true],[-6,-6,false],
+  [2,9,true],[-3,-8,false],[-7,4,true],[7,-7,false],[5,5,false],[-2,-2,true]
+];
 const signed=(n,value)=>n===0?'':(n>0?' ＋ ':' − ')+value;
 const linear=n=>'(x'+signed(n,Math.abs(n))+')';
 const quadratic=(a,b)=>'x²'+signed(a+b,Math.abs(a+b)===1?'x':Math.abs(a+b)+'x')+signed(a*b,Math.abs(a*b));
@@ -70,12 +74,14 @@ function polynomialQuestion(a,b,missing,count=3) {
   const candidates=missing?[-b,a+b,a*b,b+1,b-1,b+2,b-2]:
     [-a,-b,a+b,a*b,a+1,b+1,a-1,b-1,a+2,b+2];
   const distractors=unique(candidates).map(linear).filter(option=>!answers.includes(option)).slice(0,count);
+  const extraCheck=a+b===0?' 正負的 x 項會抵銷，所以展開後沒有 x 項。':
+    a===b?' 兩個因式相同，乘積也能寫成 '+left+'²。':'';
   return {equation:missing?qa+' ＝ '+left+' × ？':product,
     answers,options:shuffle([...answers,...distractors]),multiple:!missing,
     prompt:missing?'已知 '+left+' 是因式，選出另一個因式。':'從選項中勾選所有 '+qa+' 的一次因式。',
     hint:missing?'設另一個因式為 (x ＋ k)。比較常數項，須有 '+a+' × k ＝ '+a*b+'，再檢查 x 項係數。':
       '從乘積中找完整的一次因式。把它與另一個因式相乘，應該能展開回原式。',
-    work:product+'。展開驗算：兩個常數的和是 '+(a+b)+'，積是 '+a*b+'，分別對應 x 項係數與常數項。'};
+    work:product+'。展開驗算：兩個常數的和是 '+(a+b)+'，積是 '+a*b+'，分別對應 x 項係數與常數項。'+extraCheck};
 }
 function makeQuestion(index) {
   if(index===0)return numberQuestion(7,5,2);
@@ -83,9 +89,17 @@ function makeQuestion(index) {
   if(index===6)return polynomialQuestion(-2,-3,true);
   const example=examples[[1,3,4,5].indexOf(index)];
   if(example)return polynomialQuestion(...example,true);
-  if(index%3===0)return numberQuestion(roll(3,11),roll(3,11),roll(2,3));
-  const a=roll(2,9)*(roll(0,1)?1:-1),b=roll(2,9)*(roll(0,1)?1:-1);
-  return polynomialQuestion(a,b,index%3===1,roll(2,3));
+  const added=practice[index-7];
+  if(added)return polynomialQuestion(...added,roll(2,3));
+  const cycle=index-7-practice.length;
+  const kind=cycle%6;
+  const count=roll(2,3);
+  if(kind===0)return numberQuestion(roll(3,11),roll(3,11),count);
+  const a=roll(2,9);
+  const b=2+(a-2+roll(1,7))%8;
+  const sign=roll(0,1)?1:-1;
+  const pairs=[[a,b],[-a,-b],[-a,b],[sign*a,-sign*a],[sign*a,sign*a]];
+  return polynomialQuestion(...pairs[kind-1],Math.floor(cycle/6)%2===0,count);
 }
 function progress(){
   const marks=recent.map(ok=>ok?'✓':'×').concat(Array(6-recent.length).fill('○'));
