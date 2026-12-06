@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>國三數學｜幾何｜全等和相似</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf5fa;color:#18354a;font:17px/1.55 system-ui,"Microsoft JhengHei",sans-serif}
+main{max-width:1050px;margin:16px auto;padding:clamp(15px,4vw,34px);background:white;border-radius:20px}h1{margin:0;font-size:clamp(25px,6vw,36px)}
+nav,.actions,.fields{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin:12px 0}
+button,select{min-height:44px;font:inherit;color:inherit;padding:.3rem .65rem;border:1px solid #819eaf;border-radius:8px;background:white}
+button{cursor:pointer}button[aria-pressed="true"],#check{background:#164b68;color:white}button:focus-visible,select:focus-visible{outline:3px solid #a64d00;outline-offset:2px}
+#figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px}figure{margin:0;border:1px solid #cedce4;border-radius:10px;background:#f6fafc}figure.focus{border:2px solid #176848;background:#ecf8f0}
+figcaption{text-align:center;font-weight:700;padding:4px}canvas{display:block;width:100%;max-width:290px;height:auto;margin:auto}
+#feedback{min-height:1.6em;font-weight:700}#feedback.good{color:#176848}#feedback.bad{color:#9a2532}
+#hint-text{background:#edf5fa;padding:.6rem;border-radius:8px}#progress{color:#365265}[hidden]{display:none!important}
+</style></head><body><main>
+<h1>幾何｜全等和相似</h1>
+<nav id="levels" aria-label="選擇關卡"></nav>
+<h2 id="lab"></h2>
+<p id="q" tabindex="-1"></p>
+<div id="figures"></div>
+<div class="actions"><button id="hint" type="button" aria-controls="hint-text" aria-expanded="false">看提示</button></div>
+<p id="hint-text" hidden></p>
+<form id="form">
+  <div class="fields"><label id="match-field"><span id="match-label"></span> <select id="match"></select></label>
+  <label>根據已標示的條件 <select id="rule"></select></label></div>
+  <div class="actions"><button id="check" type="submit">檢查答案</button><button id="next" type="button" hidden>下一題</button>
+  <a href="../../" target="_top">回數學遊戲入口</a></div>
+</form>
+<p id="feedback" aria-live="polite"></p><p id="progress" aria-live="polite"></p>
+</main><script>
+const $ = id => document.getElementById(id);
+const radians = degree => degree*Math.PI/180;
+const sin = degree => Math.sin(radians(degree));
+// Edges follow the vertex order: AB, BC, CA. Only given measurements are drawn.
+const shape = (edges, marked=[0,1,2], angles={}, vertices='') => ({edges,marked,angles,vertices});
+function sas(a,b,angle,vertices='') {
+  return shape([a,b,Math.sqrt(a*a+b*b-2*a*b*Math.cos(radians(angle)))],[0,1],{1:angle},vertices);
+}
+function twoAngles(angles,marked,edge,length,vertices='') {
+  const opposite = [2,0,1];
+  const edges = opposite.map(i=>length*sin(angles[i])/sin(angles[opposite[edge]]));
+  edges[edge]=length;
+  return shape(edges,[edge],Object.fromEntries(marked.map(i=>[i,angles[i]])),vertices);
+}
+function ssa(angle,opposite,adjacent,obtuse=false) {
+  const acute = Math.asin(adjacent*sin(angle)/opposite)*180/Math.PI;
+  const b = obtuse ? 180-acute : acute;
+  const c = 180-angle-b;
+  return shape([opposite*sin(c)/sin(angle),opposite,adjacent],[1,2],{0:angle});
+}
+function rhs(hypotenuse,leg,vertices='',markFirst=false,both=false) {
+  const other=Math.sqrt(hypotenuse*hypotenuse-leg*leg);
+  return shape(markFirst?[leg,other,hypotenuse]:[other,leg,hypotenuse],
+    both?[0,1,2]:[markFirst?0:1,2],{1:90},vertices);
+}
+const pair=(figures,match,rule,note='')=>({figures,match,rule,note});
+const named=(figures,match,rule)=>pair(figures,'△ABC ≅ △'+match,rule);
+const same=(triangle,rule)=>pair([triangle,triangle],null,rule);
+
+const sss = [
+  pair([[7,5,8],[7,5,7],[5,8,7]].map(s=>shape(s)),'甲、丙','SSS'),
+  pair([[8,7,10],[7,8,9],[9,7,8]].map(s=>shape(s)),'乙、丙','SSS'),
+  pair([[9,7,4],[5,7,9],[4,7,9]].map(s=>shape(s)),'甲、丙','SSS'),
+  pair([[6,9,12],[8,9,6],[12,9,6]].map(s=>shape(s)),'甲、丙','SSS'),
+  named([shape([7,5,3],undefined,{},'ABC'),shape([3,5,7],undefined,{},'DEF')],'DFE','SSS'),
+  named([shape([5,8,12],undefined,{},'ABC'),shape([12,5,8],undefined,{},'DEF')],'EFD','SSS')
+];
+const sasQuestions = [
+  pair([sas(7,5,60),sas(7,5,40),sas(5,7,60)],'甲、丙','SAS'),
+  pair([sas(8,7,50),sas(7,8,60),sas(8,7,60)],'乙、丙','SAS'),
+  pair([sas(4,7,80),sas(5,7,80),sas(7,4,80)],'甲、丙','SAS'),
+  pair([sas(6,9,50),ssa(50,9,6),sas(9,6,50)],'甲、丙','SAS','乙的 50° 沒有夾在標出的兩邊之間。'),
+  named([sas(3,5,100,'ACB'),sas(3,5,100,'DEF')],'DFE','SAS'),
+  named([sas(5,12,40,'BAC'),sas(12,5,40,'DEF')],'EFD','SAS')
+];
+const rhsQuestions = [
+  pair([sas(10,6,90),rhs(10,6),rhs(10,6,'',true)],'乙、丙','RHS','甲的 10 是直角邊，乙、丙的 10 是斜邊。'),
+  pair([sas(5,3,90),rhs(5,3),rhs(5,3,'',true)],'乙、丙','RHS','甲的 5 是直角邊，乙、丙的 5 是斜邊。'),
+  pair([rhs(10,6,'',false,true),rhs(10,6),sas(10,6,90)],'甲、乙','RHS'),
+  pair([rhs(5,3),rhs(5,3,'',true),ssa(120,5,3)],'甲、乙','RHS','丙的角是 120°，不能套用 RHS。'),
+  named([rhs(5,3,'ABC'),rhs(5,3,'EDF')],'EDF','RHS'),
+  named([rhs(5,3,'ABC',true),rhs(5,3,'DFE',true)],'DFE','RHS')
+];
+const asa = (a,b,length,vertices='')=>twoAngles([a,b,180-a-b],[0,1],0,length,vertices);
+const asaQuestions = [
+  pair([asa(60,70,5),asa(40,70,5),asa(70,60,5)],'甲、丙','ASA'),
+  pair([asa(50,60,7),asa(40,120,7),asa(60,50,7)],'甲、丙','ASA'),
+  pair([asa(50,80,4),asa(50,80,5),asa(80,50,4)],'甲、丙','ASA'),
+  pair([asa(50,70,6),twoAngles([50,70,60],[0,1],1,6),asa(70,50,6)],'甲、丙','ASA','乙的 6 不是標出的兩角之夾邊。'),
+  named([twoAngles([30,50,100],[0,2],2,3,'ABC'),twoAngles([30,50,100],[0,2],2,3,'DFE')],'DFE','ASA'),
+  named([asa(40,100,5,'ABC'),asa(40,100,5,'EFD')],'EFD','ASA')
+];
+const aas = (a,b,length,vertices='')=>twoAngles([a,b,180-a-b],[0,1],2,length,vertices);
+const aasQuestions = [
+  {...asaQuestions[0],note:'這一題標出的 5 是兩角的夾邊，所以要選 ASA。'},
+  pair([aas(50,60,7),aas(120,20,7),aas(50,60,7)],'甲、丙','AAS'),
+  pair([aas(100,30,4),aas(100,30,4),aas(70,30,4)],'甲、乙','AAS'),
+  pair([aas(50,60,4),aas(50,60,4),aas(50,60,5)],'甲、乙','AAS'),
+  named([twoAngles([40,110,30],[0,2],1,5,'ABC'),twoAngles([40,110,30],[0,2],1,5,'EFD')],'EFD','AAS'),
+  named([twoAngles([40,110,30],[0,2],0,3,'ABC'),twoAngles([40,110,30],[0,2],0,3,'EFD')],'EFD','AAS')
+];
+const matchingShapes = [rhs(7,5),shape([7,4,6]),asa(30,50,7),sas(6,7,30),aas(60,40,4),
+  sas(7,6,30),asa(50,30,7),rhs(7,5,'',true),aas(60,40,4),shape([4,6,7])];
+const numbers = Array.from('①②③④⑤⑥⑦⑧⑨⑩');
+const review = [
+  same(asa(37,66,5),'ASA'),same(rhs(5,3),'RHS'),same(aas(30,120,6),'AAS'),
+  same(shape([4,4,2]),'SSS'),same(sas(4,3,90),'SAS'),
+  ...['RHS','SSS','ASA','SAS','AAS'].map((rule,i)=>({
+    ...pair(matchingShapes,numbers[[7,9,6,5,8][i]],rule),focus:i
+  })),
+  {...pair([ssa(30,4,6),ssa(30,4,6,true)],null,'不足'),
+    note:'SSA 的角不是兩條已知邊的夾角，同一組標示可能畫出形狀不同的三角形。'},
+  {...pair([twoAngles([55,65,60],[0,1,2],0,5),twoAngles([55,65,60],[0,1,2],0,8)],null,'不足'),
+    note:'AAA 只保證相似，對應邊可能等比例放大或縮小。'}
+];
+for (const task of review.slice(-1)) for (const figure of task.figures) figure.marked=[];
+const levels = [
+  {title:'第一關｜SSS',tasks:sss},
+  {title:'第二關｜SAS',tasks:sasQuestions},
+  {title:'第三關｜RHS',tasks:rhsQuestions},
+  {title:'第四關｜ASA',tasks:asaQuestions},
+  {title:'第五關｜AAS',tasks:aasQuestions},
+  {title:'第六關｜總複習',tasks:review}
+];
+const rules = ['SSS','SAS','RHS','ASA','AAS','不足'];
+const explanations = {
+  SSS:'逐一比對三組對應邊，三組邊長都相等。',
+  SAS:'確認兩組對應邊和它們的夾角相等。',
+  RHS:'先確認兩個都是直角三角形，再比對斜邊和一條對應直角邊。',
+  ASA:'比對兩組角，再確認兩角的夾邊相等。',
+  AAS:'比對兩組角和一組對應的非夾邊。第三角也能由內角和推出。',
+  不足:'先找出圖上已標示的對應條件，再判斷能否確定大小和形狀。'
+};
+const names=['甲','乙','丙'];
+const namedOptions=['DEF','DFE','EDF','EFD','FDE','FED'].map(s=>'△ABC ≅ △'+s);
+let stage=0,total=0,correctTotal=0,recent=[],current,locked=false,passed=false;
+let levelButtons=[];
+
+function pointsFor(edges,rotation,mirror) {
+  const [ab,bc,ca]=edges;
+  const x=(ab*ab+ca*ca-bc*bc)/(2*ab);
+  const y=Math.sqrt(Math.max(0,ca*ca-x*x))*(mirror?-1:1);
+  return [[0,0],[ab,0],[x,y]].map(([px,py])=>[
+    px*Math.cos(rotation)-py*Math.sin(rotation),px*Math.sin(rotation)+py*Math.cos(rotation)]);
+}
+function draw(canvas,triangle,index,task) {
+  const ctx=canvas.getContext('2d');
+  const raw=pointsFor(triangle.edges,0.34+1.65*index+0.28*Math.floor(total/levels[stage].tasks.length),index%2);
+  const xs=raw.map(p=>p[0]),ys=raw.map(p=>p[1]);
+  const width=Math.max(...xs)-Math.min(...xs),height=Math.max(...ys)-Math.min(...ys);
+  const shared = !task.match && task.rule==='不足' && task.figures.every(f=>f.marked.length===0);
+  const scale=shared ? Math.min(180,100)/Math.max(...task.figures.flatMap(f=>f.edges)) : Math.min(178/width,94/height);
+  const points=raw.map(([x,y])=>[120+(x-(Math.min(...xs)+width/2))*scale,83+(y-(Math.min(...ys)+height/2))*scale]);
+  const center=[0,1].map(k=>points.reduce((sum,p)=>sum+p[k],0)/3);
+  const outside=(p,d)=>{
+    const x=p[0]-center[0],y=p[1]-center[1],length=Math.hypot(x,y)||1;
+    return [p[0]+x*d/length,p[1]+y*d/length];
+  };
+  const stroke=(path)=>{
+    ctx.beginPath();
+    path.forEach(([x,y],i)=>i===0?ctx.moveTo(x,y):ctx.lineTo(x,y));
+    ctx.stroke();
+  };
+  ctx.strokeStyle='#16394e';ctx.lineWidth=2;stroke([...points,points[0]]);
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 15px system-ui';ctx.fillStyle='#164b68';
+  triangle.marked.forEach(edge=>{
+    const p=points[edge],q=points[(edge+1)%3];
+    ctx.fillText(String(triangle.edges[edge]),...outside([(p[0]+q[0])/2,(p[1]+q[1])/2],13));
+  });
+  for (const [key,degree] of Object.entries(triangle.angles)) {
+    const i=Number(key),p=points[i],q=points[(i+1)%3],r=points[(i+2)%3];
+    const v=[Math.atan2(q[1]-p[1],q[0]-p[0]),Math.atan2(r[1]-p[1],r[0]-p[0])];
+    const sweep=((v[1]-v[0]+3*Math.PI)%(2*Math.PI))-Math.PI;
+    const vertexAt=(angle,d)=>[p[0]+d*Math.cos(angle),p[1]+d*Math.sin(angle)];
+    ctx.strokeStyle='#1c7752';ctx.fillStyle='#176848';
+    if(degree===90) {
+      const a=vertexAt(v[0],11),b=vertexAt(v[1],11);
+      stroke([a,[a[0]+b[0]-p[0],a[1]+b[1]-p[1]],b]);
+    } else {
+      ctx.beginPath();ctx.arc(p[0],p[1],13,v[0],v[0]+sweep,sweep<0);ctx.stroke();
+      ctx.fillText(degree+'°',...vertexAt(v[0]+sweep/2,30));
+    }
+  }
+  ctx.fillStyle='#18354a';
+  Array.from(triangle.vertices).forEach((label,i)=>ctx.fillText(label,...outside(points[i],13)));
+}
+function description(figure,label) {
+  const vertices=figure.vertices||'ABC';
+  const edgeText=figure.marked.map(i=>(figure.vertices?vertices[i]+vertices[(i+1)%3]+'＝':'')+figure.edges[i]);
+  const angles=Object.entries(figure.angles).map(([i,value])=>{
+    const touching=figure.marked.filter(edge=>i==edge||i==(edge+1)%3).map(edge=>figure.edges[edge]);
+    return (figure.vertices?'角 '+vertices[i]+'，':'')+value+' 度，'+
+      (touching.length?'與已知邊 '+touching.join('、')+' 相接':'與已知邊不相接');
+  });
+  return [label,edgeText.length?'標示邊長 '+edgeText.join('、'):'無標示邊長',...angles].join('，');
+}
+function setOptions(select,options,placeholder) {
+  select.replaceChildren();
+  for (const value of ['',...options]) {
+    const option=document.createElement('option');
+    option.value=value;option.textContent=value==='不足'?'條件不足，無法保證全等':value||placeholder;
+    select.append(option);
+  }
+}
+function updateProgress() {
+  const marks=recent.map(ok=>ok?'✓':'×').concat(Array(6-recent.length).fill('○'));
+  const target=stage===5?'完成總複習題庫後，最近六題至少答對五題。':'最近六題至少答對五題即可過關。';
+  $('progress').textContent='已作答 '+total+' 題 ｜ '+marks.join(' ')+' ｜ '+(passed?'已過關！':target);
+}
+function showQuestion() {
+  const {tasks}=levels[stage];
+  current=tasks[total%tasks.length];locked=false;
+  const focused=current.focus!==undefined;
+  const hasMatch=current.match!==null;
+  let options=[];
+  $('match-field').hidden=!hasMatch;
+  if(focused) {
+    $('q').textContent='找出與 '+numbers[current.focus]+' 全等的三角形，並選出全等性質。';
+    $('match-label').textContent='對應圖形';
+    options=numbers.filter((_,i)=>i!==current.focus);
+  } else if(current.figures[0].vertices) {
+    $('q').textContent='依對應頂點順序，完成 △ABC 的全等式並選全等性質。';
+    $('match-label').textContent='全等式';
+    options=namedOptions;
+  } else if(hasMatch) {
+    $('q').textContent='找出全等的一對三角形，並選出全等性質。';
+    $('match-label').textContent='全等的一對';
+    options=['甲、乙','甲、丙','乙、丙'];
+  } else {
+    $('q').textContent='只根據圖中標示，選出能保證全等的性質。';
+  }
+  $('figures').replaceChildren();
+  current.figures.forEach((triangle,index)=>{
+    const label=focused?numbers[index]:triangle.vertices?'△'+triangle.vertices:names[index];
+    const figure=document.createElement('figure');
+    if(focused&&index===current.focus)figure.className='focus';
+    const caption=document.createElement('figcaption');caption.textContent=label;
+    const canvas=document.createElement('canvas');canvas.width=240;canvas.height=166;
+    canvas.setAttribute('role','img');canvas.setAttribute('aria-label',description(triangle,label));
+    figure.append(caption,canvas);$('figures').append(figure);draw(canvas,triangle,index,current);
+  });
+  setOptions($('match'),options,'請選擇');setOptions($('rule'),rules,'請選性質');
+  $('match').disabled=$('rule').disabled=$('check').disabled=false;
+  $('feedback').textContent='';$('feedback').className='';
+  $('hint-text').textContent='從標示開始：三邊、兩邊和夾角、直角與斜邊，或兩角和一邊？如果有兩角，再看已知邊是否是它們的夾邊。';
+  $('hint-text').hidden=$('next').hidden=true;$('hint').setAttribute('aria-expanded','false');
+}
+function start(index) {
+  stage=index;total=correctTotal=0;recent=[];passed=false;
+  levelButtons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)));
+  $('lab').textContent=levels[stage].title;updateProgress();showQuestion();
+}
+$('form').onsubmit=event=>{
+  event.preventDefault();
+  if(locked)return;
+  const match=$('match').value,rule=$('rule').value;
+  if(!rule||(current.match&&!match)){$('feedback').textContent='請完成選擇後再檢查。';return;}
+  locked=true;
+  const isCorrect=rule===current.rule&&(!current.match||match===current.match);
+  total++;if(isCorrect)correctTotal++;
+  recent.push(isCorrect);recent=recent.slice(-6);
+  const recentCorrect=recent.filter(Boolean).length;
+  const qualified=recent.length===6&&recentCorrect>=5&&(stage!==5||total>=review.length);
+  passed ||= qualified;
+  const labels=value=>value==='不足'?'條件不足':value;
+  const answer=(selectedMatch,selectedRule)=>[selectedMatch,labels(selectedRule)].filter(Boolean).join(' ｜ ');
+  $('feedback').className=isCorrect?'good':'bad';
+  $('feedback').textContent=(isCorrect?'答對了！':'正解為 '+answer(current.match,current.rule)+'。')+
+    ' '+explanations[current.rule]+' '+current.note;
+  $('match').disabled=$('rule').disabled=$('check').disabled=true;
+  $('next').hidden=false;$('next').textContent=passed?'繼續練習':'下一題';
+  updateProgress();
+  document.dispatchEvent(new CustomEvent('math-answer',{detail:{
+    question:$('q').textContent+' '+current.figures.map((f,i)=>description(f,current.focus!==undefined?numbers[i]:f.vertices||names[i])).join('；'),
+    studentAnswer:answer(match,rule),correctAnswer:answer(current.match,current.rule),isCorrect,total,correctTotal,recentCorrect,passed:qualified
+  }}));
+};
+$('hint').onclick=()=>{
+  $('hint-text').hidden=!$('hint-text').hidden;$('hint').setAttribute('aria-expanded',String(!$('hint-text').hidden));
+};
+$('next').onclick=()=>{if(locked){showQuestion();$('q').focus();}};
+levelButtons=levels.map(({title},i)=>{
+  const button=document.createElement('button');button.type='button';button.textContent=title;
+  button.onclick=()=>{start(i);$('q').focus();};$('levels').append(button);return button;
+});
+start(0);
+</script></body></html>
