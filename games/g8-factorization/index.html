@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>國二數學｜因式分解</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#ecf4f8;color:#19384b;font:17px/1.6 system-ui,"Microsoft JhengHei",sans-serif}
+main{max-width:740px;margin:16px auto;border-radius:20px;background:white;padding:clamp(16px,5vw,38px)}
+h1{margin:0;font-size:clamp(27px,6vw,39px)}h2{margin:.2em 0;font-size:1.25em}
+#q,.guide{margin:16px 0;background:#edf5f9;padding:16px;border-radius:12px}
+#q{font-size:clamp(20px,5vw,34px);font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
+.fields,.actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:12px 0}
+.fields label{display:flex;align-items:center;gap:6px}
+input,button{font:inherit;color:inherit;border:1px solid #628597;border-radius:8px;padding:8px 12px;background:white;min-height:44px}
+input{width:8rem}button{cursor:pointer}#check,nav button[aria-pressed=true]{background:#164e69;color:white}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #a04e12;outline-offset:2px}
+#feedback p{margin:.35em 0}#status{font-weight:750}.good{color:#14603e}.bad{color:#922632}
+#work,#hint-text{white-space:pre-line}#progress{color:#375466}[hidden]{display:none!important}
+
+#q{text-align:left}.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px;margin:12px 0}
+.choices label{display:flex;align-items:center;gap:7px;min-height:46px;border:1px solid #628597;border-radius:8px;padding:.4rem .6rem}
+.choices input{width:1.1rem;min-height:auto;padding:0;accent-color:#164e69}
+.choices label.correct{background:#e2f4e9;border-color:#40845d}.choices label.wrong{background:#fdebed;border-color:#a74552}
+fieldset{min-width:0;border:0;padding:0;margin:0}legend{font-weight:700}
+summary{cursor:pointer;color:#164e69;font-weight:700}
+</style></head>
+<body><main>
+<h1>因式分解</h1><h2 id="lab">第一關｜認識因數與因式</h2>
+<details><summary>展開和因式分解的關係</summary>
+<p>把 6 寫成 2 × 3，2 和 3 都是 6 的因數。把 x² ＋ 3x ＋ 2 寫成 (x ＋ 1)(x ＋ 2)，這兩個一次式就是它的因式。</p>
+<p>從多項式寫成乘積，是因式分解。從乘積乘回 x² ＋ 3x ＋ 2，是展開，可以用來驗算。</p></details>
+<p id="q" tabindex="-1"></p>
+<button id="hint" type="button" aria-expanded="false" aria-controls="hint-text">看提示</button>
+<p id="hint-text" class="guide" hidden></p>
+<form id="quiz"><fieldset id="fieldset"><legend id="prompt"></legend><div class="choices" id="options"></div></fieldset>
+<div class="actions"><button id="check" type="submit">檢查答案</button><button id="next" type="button" hidden>下一題</button><button id="again" type="button" hidden>重新挑戰</button></div></form>
+<div id="feedback" aria-live="polite"><p id="status"></p><p id="work"></p></div>
+<p id="progress" aria-live="polite"></p>
+<a href="../../" target="_top">回數學遊戲入口</a>
+</main><script>
+const $=id=>document.getElementById(id);
+const roll=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+const examples=[[2,5],[6,7],[-2,8],[-3,7]];
+const signed=(n,value)=>n===0?'':(n>0?' ＋ ':' − ')+value;
+const linear=n=>'(x'+signed(n,Math.abs(n))+')';
+const quadratic=(a,b)=>'x²'+signed(a+b,Math.abs(a+b)===1?'x':Math.abs(a+b)+'x')+signed(a*b,Math.abs(a*b));
+const unique=items=>[...new Set(items)];
+let current,total=0,correctTotal=0,recent=[],locked=false,passed=false;
+
+function shuffle(array) {
+  for(let i=array.length-1;i>0;i--){
+    const j=roll(0,i);[array[i],array[j]]=[array[j],array[i]];
+  }
+  return array;
+}
+function numberQuestion(a,b,count=3) {
+  const product=a*b;
+  const answers=unique([a,b]).map(String);
+  const candidates=unique([a-1,b-1,a+1,b+1,3,4,5,6,7,8,9,11,13]).filter(n=>n>1&&product%n!==0);
+  const options=shuffle([...answers,...candidates.slice(0,count).map(String)]);
+  return {equation:product+' ＝ '+a+' × '+b,answers,options,multiple:true,
+    prompt:'從選項中勾選所有 '+product+' 的因數。',
+    hint:'如果這個數能整除 '+product+'，它就是 '+product+' 的因數。',
+    work:answers.join('、')+' 都能整除 '+product+'。其餘選項除下去會有餘數。'};
+}
+function polynomialQuestion(a,b,missing,count=3) {
+  const qa=quadratic(a,b),left=linear(a),right=linear(b);
+  const product=qa+' ＝ '+left+right;
+  const answers=missing?[right]:unique([left,right]);
+  const candidates=missing?[-b,a+b,a*b,b+1,b-1,b+2,b-2]:
+    [-a,-b,a+b,a*b,a+1,b+1,a-1,b-1,a+2,b+2];
+  const distractors=unique(candidates).map(linear).filter(option=>!answers.includes(option)).slice(0,count);
+  return {equation:missing?qa+' ＝ '+left+' × ？':product,
+    answers,options:shuffle([...answers,...distractors]),multiple:!missing,
+    prompt:missing?'已知 '+left+' 是因式，選出另一個因式。':'從選項中勾選所有 '+qa+' 的一次因式。',
+    hint:missing?'設另一個因式為 (x ＋ k)。比較常數項，須有 '+a+' × k ＝ '+a*b+'，再檢查 x 項係數。':
+      '從乘積中找完整的一次因式。把它與另一個因式相乘，應該能展開回原式。',
+    work:product+'。展開驗算：兩個常數的和是 '+(a+b)+'，積是 '+a*b+'，分別對應 x 項係數與常數項。'};
+}
+function makeQuestion(index) {
+  if(index===0)return numberQuestion(7,5,2);
+  if(index===2)return polynomialQuestion(1,2,false);
+  if(index===6)return polynomialQuestion(-2,-3,true);
+  const example=examples[[1,3,4,5].indexOf(index)];
+  if(example)return polynomialQuestion(...example,true);
+  if(index%3===0)return numberQuestion(roll(3,11),roll(3,11),roll(2,3));
+  const a=roll(2,9)*(roll(0,1)?1:-1),b=roll(2,9)*(roll(0,1)?1:-1);
+  return polynomialQuestion(a,b,index%3===1,roll(2,3));
+}
+function progress(){
+  const marks=recent.map(ok=>ok?'✓':'×').concat(Array(6-recent.length).fill('○'));
+  $('progress').textContent='已作答 '+total+' 題 ｜ '+marks.join(' ')+' ｜ '+(passed?'已過關！':'最近六題至少答對五題即可過關。');
+}
+function showQuestion() {
+  current=makeQuestion(total);locked=false;
+  $('q').textContent=current.equation;
+  $('prompt').textContent=current.prompt;
+  $('options').replaceChildren();
+  for(const option of current.options){
+    const label=document.createElement('label');
+    const input=document.createElement('input');input.type=current.multiple?'checkbox':'radio';
+    input.name='factor';input.value=option;
+    label.append(input,document.createTextNode(option));$('options').append(label);
+  }
+  $('fieldset').disabled=$('check').disabled=false;
+  $('status').textContent=$('work').textContent='';$('status').className='';
+  $('hint-text').textContent=current.hint;$('hint-text').hidden=$('next').hidden=true;
+  $('hint').setAttribute('aria-expanded','false');
+}
+$('quiz').onsubmit=event=>{
+  event.preventDefault();if(locked)return;
+  const labels=Array.from($('options').children);
+  const picked=labels.map(label=>label.firstElementChild).filter(input=>input.checked).map(input=>input.value);
+  if(!picked.length){$('status').textContent='請先選擇答案，再檢查。';$('status').className='bad';return;}
+  locked=true;
+  const isCorrect=picked.length===current.answers.length&&picked.every(v=>current.answers.includes(v));
+  total++;if(isCorrect)correctTotal++;
+  recent.push(isCorrect);recent=recent.slice(-6);
+  const recentCorrect=recent.filter(Boolean).length;
+  const qualified=recent.length===6&&recentCorrect>=5;
+  passed ||= qualified;
+  for(const label of labels){
+    const input=label.firstElementChild;
+    if(current.answers.includes(input.value))label.classList.add('correct');
+    else if(input.checked)label.classList.add('wrong');
+  }
+  $('status').textContent=isCorrect?'答對了！':'正確選項：'+current.answers.join('、')+'。';
+  $('status').className=isCorrect?'good':'bad';$('work').textContent=current.work;
+  $('fieldset').disabled=$('check').disabled=true;
+  $('next').hidden=false;$('next').textContent=passed?'繼續練習':'下一題';$('again').hidden=!passed;
+  progress();
+  document.dispatchEvent(new CustomEvent('math-answer',{detail:{
+    question:current.equation+'｜'+current.prompt,studentAnswer:picked.join('、'),
+    correctAnswer:current.answers.join('、'),isCorrect,total,correctTotal,recentCorrect,passed:qualified
+  }}));
+};
+$('hint').onclick=()=>{
+  $('hint-text').hidden=!$('hint-text').hidden;
+  $('hint').setAttribute('aria-expanded',String(!$('hint-text').hidden));
+};
+$('next').onclick=()=>{if(locked){showQuestion();$('q').focus();}};
+$('again').onclick=()=>{
+  total=correctTotal=0;recent=[];passed=false;$('again').hidden=true;
+  progress();showQuestion();$('q').focus();
+};
+progress();showQuestion();
+</script></body></html>
